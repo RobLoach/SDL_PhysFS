@@ -956,6 +956,9 @@ void* SDL_PhysFS_LoadFile(const char* filename, size_t *datasize) {
         void* empty = SDL_malloc(1);
         if (empty == NULL) {
             SDL_OutOfMemory();
+            if (datasize != NULL) {
+                *datasize = 0;
+            }
             return NULL;
         }
         ((char*)empty)[0] = '\0';
@@ -1075,8 +1078,9 @@ size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size) {
         return 0;
     }
 
+    // PhysFS only writes fewer bytes than asked for when something failed.
     PHYSFS_sint64 bytesWritten = PHYSFS_writeBytes(handle, buffer, (PHYSFS_uint64)size);
-    if (bytesWritten <= 0) {
+    if (bytesWritten < 0 || (PHYSFS_uint64)bytesWritten < (PHYSFS_uint64)size) {
         SDL_PhysFS_SetError("Failed to write data to file");
         PHYSFS_close(handle);
         return 0;
@@ -1184,12 +1188,17 @@ bool SDL_PhysFS_RemovePath(const char* path) {
  * SDL_PhysFS_FreeDirectoryFiles(directoryFiles);
  * @endcode
  *
- * @return A list of files that were found in the given search path. NULL otherwise.
+ * @return A list of files that were found in the given search path. NULL on failure, use SDL_GetError() for details.
  *
  * @see SDL_PhysFS_FreeDirectoryFiles()
  */
 char** SDL_PhysFS_LoadDirectoryFiles(const char *directory) {
-    return PHYSFS_enumerateFiles(directory);
+    char** files = PHYSFS_enumerateFiles(directory);
+    if (files == NULL) {
+        SDL_PhysFS_SetError("Failed to enumerate directory");
+    }
+
+    return files;
 }
 
 /**
@@ -1303,6 +1312,10 @@ void SDL_PhysFS_FreeDirectoryFiles(char** files) {
  * @return true if it exists, false otherwise.
  */
 bool SDL_PhysFS_Exists(const char* file) {
+    if (file == NULL) {
+        return SDL_InvalidParamError("file");
+    }
+
     return PHYSFS_exists(file) != 0;
 }
 
