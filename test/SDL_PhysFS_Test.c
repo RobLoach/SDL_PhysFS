@@ -83,11 +83,24 @@ static void* SDLCALL failingCalloc(size_t nmemb, size_t size) {
     return originalCalloc(nmemb, size);
 }
 
+static SDL_malloc_func originalMalloc;
+static int mallocCount = 0;
+static int failMallocAt = 0;
+
+static void* SDLCALL failingMalloc(size_t size) {
+    if (++mallocCount == failMallocAt) {
+        return NULL;
+    }
+
+    return originalMalloc(size);
+}
+
 // A PhysFS archiver for the write directory whose files fail to write or flush
 // on demand, as forcing a real disk to do so is not practical. The flags can be
 // cleared again afterwards, so that SDL_PhysFS_Quit() can close the files.
 #define FAILING_EXTENSION "sdlphysfsfailing"
 static bool failingWrite = false;
+static bool failingShortWrite = false;
 static bool failingFlush = false;
 
 static PHYSFS_sint64 failingIoRead(PHYSFS_Io* io, void* buf, PHYSFS_uint64 len) {
@@ -104,6 +117,11 @@ static PHYSFS_sint64 failingIoWrite(PHYSFS_Io* io, const void* buffer, PHYSFS_ui
     if (failingWrite) {
         PHYSFS_setErrorCode(PHYSFS_ERR_IO);
         return -1;
+    }
+
+    if (failingShortWrite && len > 1) {
+        PHYSFS_setErrorCode(PHYSFS_ERR_IO);
+        return (PHYSFS_sint64)(len / 2);
     }
 
     return (PHYSFS_sint64)len;
@@ -524,6 +542,41 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_RemovePath("empty.txt"));
     }
 
+    // SDL_PhysFS_LoadFile zeroes datasize when the buffer for an empty file
+    // cannot be allocated.
+    {
+        SDL_assert(SDL_PhysFS_WriteFile("empty.txt", NULL, 0) == 0);
+
+        SDL_calloc_func callocFunc;
+        SDL_realloc_func reallocFunc;
+        SDL_free_func freeFunc;
+        SDL_GetMemoryFunctions(&originalMalloc, &callocFunc, &reallocFunc, &freeFunc);
+        SDL_assert(SDL_SetMemoryFunctions(failingMalloc, callocFunc, reallocFunc, freeFunc));
+
+        // PhysFS allocates through SDL as well, so count the calls a
+        // successful load makes, and fail only the last one, which is the
+        // empty buffer.
+        size_t datasize = 123;
+        mallocCount = 0;
+        void* data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
+        SDL_assert(data != NULL);
+        SDL_free(data);
+        SDL_assert(mallocCount > 0);
+
+        datasize = 123;
+        failMallocAt = mallocCount;
+        mallocCount = 0;
+        SDL_ClearError();
+        data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
+        failMallocAt = 0;
+        SDL_assert(SDL_SetMemoryFunctions(originalMalloc, callocFunc, reallocFunc, freeFunc));
+        SDL_assert(data == NULL);
+        SDL_assert(datasize == 0);
+        SDL_assert(SDL_GetError()[0] != '\0');
+
+        SDL_assert(SDL_PhysFS_RemovePath("empty.txt"));
+    }
+
     // A NULL buffer is only allowed when nothing is being written.
     SDL_assert(SDL_PhysFS_WriteFile("invalid.txt", NULL, 4) == 0);
     SDL_assert(SDL_PhysFS_Exists("pref/invalid.txt") == false);
@@ -618,6 +671,9 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_Exists
     SDL_assert(SDL_PhysFS_Exists("res/test.bmp") == true);
     SDL_assert(SDL_PhysFS_Exists("res/notfound.txt") == false);
+    SDL_ClearError();
+    SDL_assert(SDL_PhysFS_Exists(NULL) == false);
+    SDL_assert(SDL_GetError()[0] != '\0');
 
     // SDL_PhysFS_GetPathInfo
     {
@@ -681,6 +737,12 @@ int main(int argc, char* argv[]) {
         SDL_assert(resourceCount >= 4);
 
         SDL_PhysFS_FreeDirectoryFiles(files);
+
+        // A failure to enumerate reports why.
+        SDL_ClearError();
+        SDL_assert(SDL_PhysFS_LoadDirectoryFiles(NULL) == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to enumerate directory") != NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
     }
 
     // SDL_PhysFS_EnumerateDirectory walks the same entries.
@@ -800,6 +862,13 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_WriteFile("write.txt", "data", 4) == 0);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to write data to file") != NULL);
         failingWrite = false;
+
+        // A short write is a failed SDL_PhysFS_WriteFile() as well, rather
+        // than a partial success.
+        failingShortWrite = true;
+        SDL_assert(SDL_PhysFS_WriteFile("short.txt", "data", 4) == 0);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to write data to file") != NULL);
+        failingShortWrite = false;
 
         // A failed close is a failed SDL_PhysFS_WriteFile() too, as the data
         // may never have reached the file.
