@@ -242,6 +242,8 @@ int SDL_PhysFS_GetVersion(void) {
 /**
  * Initialize the PhysFS virtual file system.
  *
+ * @param argv The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms.
+ *
  * @return true on success, false otherwise.
  *
  * @see SDL_PhysFS_Quit()
@@ -267,12 +269,13 @@ bool SDL_PhysFS_Init(const char* argv) {
 /**
  * Initializes the PhysFS virtual file system with access to SDL's preferences directory.
  *
- * Mounts the writable preferences directory as "/pref".
+ * Sets SDL's preferences directory as the PhysFS write directory, and mounts it as "/pref".
  *
- * @param org The name of your organization.
- * @param app The name of your application.
+ * @param argv The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms.
+ * @param org The name of your organization, passed to SDL_GetPrefPath().
+ * @param app The name of your application, passed to SDL_GetPrefPath().
  *
- * @return true on success, false otherwise.
+ * @return true on success, false otherwise. If setting up the preferences directory fails, PhysFS is deinitialized.
  *
  * @see SDL_PhysFS_Init()
  */
@@ -290,7 +293,7 @@ bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app) {
         return false;
     }
 
-    // Set up the write directory as /app
+    // Set the preferences path as the write directory, and mount it as /pref
     if (!SDL_PhysFS_SetWriteDir(path) || !SDL_PhysFS_Mount(path, "pref")) {
         SDL_free(path);
         SDL_PhysFS_Quit();
