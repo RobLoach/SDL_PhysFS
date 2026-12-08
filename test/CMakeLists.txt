@@ -1,3 +1,9 @@
+# The SDL3 fetch in cmake/FindSDL3.cmake uses OVERRIDE_FIND_PACKAGE, which
+# needs CMake 3.24. The library itself only needs the root's minimum.
+if (CMAKE_VERSION VERSION_LESS 3.24)
+    message(FATAL_ERROR "Building the SDL_PhysFS tests requires CMake 3.24 or newer (found ${CMAKE_VERSION}). Configure with -DBUILD_TESTING=OFF to skip them.")
+endif()
+
 # CMAKE Modules
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -89,6 +95,3 @@ file(GLOB resources resources/*)
 set(test_resources)
 list(APPEND test_resources ${resources})
 file(COPY ${test_resources} DESTINATION "resources/")
-
-# Set up the tests
-list(APPEND CMAKE_CTEST_ARGUMENTS "--output-on-failure")
