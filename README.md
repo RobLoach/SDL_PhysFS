@@ -80,6 +80,7 @@ bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app);
 bool SDL_PhysFS_Quit(void);
 bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
 bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint);
+bool SDL_PhysFS_MountFromMemoryEx(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 bool SDL_PhysFS_Unmount(const char* oldDir);
 SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename);
@@ -139,6 +140,18 @@ SDL_free(data);               // Only safe once it is unmounted.
 ```
 
 `SDL_PhysFS_MountFromIO()` works the other way around: it takes ownership of the data it reads and frees it on unmount, so there is nothing left to clean up.
+
+To hand a buffer you already have over to PhysFS, use `SDL_PhysFS_MountFromMemoryEx()` with `freeOnUnmount` set. PhysFS then frees it with `SDL_free()` on unmount. If the mount fails, the buffer is left alone, so it is still yours to use or free:
+
+``` c
+size_t size;
+void* data = SDL_LoadFile("assets.zip", &size);
+if (!SDL_PhysFS_MountFromMemoryEx(data, size, "assets.zip", "assets", true)) {
+    SDL_free(data);           // Still ours, as the mount failed.
+}
+// ... use the mounted files ...
+SDL_PhysFS_Unmount("assets.zip"); // Frees data.
+```
 
 ## License
 
