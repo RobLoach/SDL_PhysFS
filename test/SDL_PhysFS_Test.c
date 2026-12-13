@@ -18,7 +18,7 @@ static SDL_EnumerationResult SDLCALL enumerateOpen(void* userdata, const char* d
 
     char* full = NULL;
     SDL_assert(SDL_asprintf(&full, "%s%s", dirname, fname) > 0);
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(full);
+    SDL_IOStream* io = SDL_PhysFS_IOFromFile(full, NULL);
     SDL_assert(io != NULL);
     SDL_CloseIO(io);
     SDL_free(full);
@@ -348,7 +348,7 @@ int main(int argc, char* argv[]) {
 
     // SDL_PhysFS_IOFromFile
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt");
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_GetIOSize(io) > 0);
         SDL_CloseIO(io);
@@ -356,7 +356,7 @@ int main(int argc, char* argv[]) {
 
     // Reading to the end of an IOStream reports SDL_IO_STATUS_EOF
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt");
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         char buffer[256];
         while (SDL_ReadIO(io, buffer, sizeof(buffer)) > 0) {
@@ -369,7 +369,7 @@ int main(int argc, char* argv[]) {
     // Seeking an IOStream, which exercises the SDL_PhysFS_SeekIO() callback
     // through every SDL_IOWhence. res/test.txt is the 13 bytes "Hello, World!".
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt");
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_GetIOSize(io) == 13);
 
@@ -452,7 +452,7 @@ int main(int argc, char* argv[]) {
 
     // A short read at the end of the file is not an error.
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt");
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         char buffer[64];
         SDL_assert(SDL_ReadIO(io, buffer, sizeof(buffer)) == 13);
@@ -619,13 +619,13 @@ int main(int argc, char* argv[]) {
 
     // SDL_PhysFS_MountFromIO
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.zip");
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.zip", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_PhysFS_MountFromIO(io, "testio.zip", "zipio", true));
         SDL_assert(SDL_PhysFS_Exists("zipio/test.txt"));
 
         // Mounting the same newDir again fails, and still closes the stream.
-        SDL_IOStream* io2 = SDL_PhysFS_IOFromFile("res/test.zip");
+        SDL_IOStream* io2 = SDL_PhysFS_IOFromFile("res/test.zip", NULL);
         SDL_assert(io2 != NULL);
         SDL_assert(SDL_PhysFS_MountFromIO(io2, "testio.zip", "zipio2", true) == false);
         {
@@ -940,6 +940,88 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_RemovePath("glob"));
     }
 
+    // SDL_PhysFS_IOFromFile writes and appends to files in the write
+    // directory, which is mounted at pref.
+    {
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("stream.txt", "w");
+        SDL_assert(io != NULL);
+        SDL_assert(SDL_WriteIO(io, "Hello", 5) == 5);
+        SDL_assert(SDL_CloseIO(io));
+
+        size_t size;
+        char* text = (char*)SDL_PhysFS_LoadFile("pref/stream.txt", &size);
+        SDL_assert(text != NULL && size == 5 && memcmp(text, "Hello", 5) == 0);
+        SDL_free(text);
+
+        // Appending keeps what was there.
+        io = SDL_PhysFS_IOFromFile("stream.txt", "ab");
+        SDL_assert(io != NULL);
+        SDL_assert(SDL_IOprintf(io, ", %s!", "World") == 8);
+        SDL_assert(SDL_CloseIO(io));
+        text = (char*)SDL_PhysFS_LoadFile("pref/stream.txt", &size);
+        SDL_assert(text != NULL && size == 13 && memcmp(text, "Hello, World!", 13) == 0);
+        SDL_free(text);
+
+        // Reading it back through a stream, where a NULL mode reads too.
+        io = SDL_PhysFS_IOFromFile("pref/stream.txt", NULL);
+        SDL_assert(io != NULL);
+        SDL_assert(SDL_GetIOSize(io) == 13);
+        SDL_assert(SDL_CloseIO(io));
+        io = SDL_PhysFS_IOFromFile("pref/stream.txt", "rb");
+        SDL_assert(io != NULL);
+        SDL_assert(SDL_GetIOSize(io) == 13);
+        char buffer[16];
+        SDL_assert(SDL_ReadIO(io, buffer, 5) == 5);
+        SDL_assert(memcmp(buffer, "Hello", 5) == 0);
+
+        // A stream opened for reading cannot be written to.
+        SDL_assert(SDL_WriteIO(io, "x", 1) == 0);
+        SDL_assert(SDL_CloseIO(io));
+
+        // A stream opened for writing cannot be read from.
+        io = SDL_PhysFS_IOFromFile("stream.txt", "wb");
+        SDL_assert(io != NULL);
+        SDL_assert(SDL_ReadIO(io, buffer, 1) == 0);
+        SDL_assert(SDL_CloseIO(io));
+
+        // Writing replaces the file, leaving it empty here.
+        SDL_PathInfo info;
+        SDL_assert(SDL_PhysFS_GetPathInfo("pref/stream.txt", &info));
+        SDL_assert(info.size == 0);
+
+        // Appending creates a file that does not exist yet.
+        io = SDL_PhysFS_IOFromFile("appended.txt", "a");
+        SDL_assert(io != NULL);
+        SDL_assert(SDL_WriteIO(io, "new", 3) == 3);
+        SDL_assert(SDL_CloseIO(io));
+        SDL_assert(SDL_PhysFS_GetPathInfo("pref/appended.txt", &info));
+        SDL_assert(info.size == 3);
+
+        // PhysFS cannot read and write the same file at once.
+        SDL_assert(SDL_PhysFS_IOFromFile("stream.txt", "r+") == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "reading and writing at once") != NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile("stream.txt", "w+b") == NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile("stream.txt", "a+") == NULL);
+
+        // Invalid arguments are rejected.
+        SDL_assert(SDL_PhysFS_IOFromFile("stream.txt", "x") == NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile("stream.txt", "rt") == NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile("stream.txt", "") == NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile(NULL, "r") == NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile(NULL, NULL) == NULL);
+
+        // Each mode reports what it failed to do.
+        SDL_assert(SDL_PhysFS_IOFromFile("res/notfound.txt", "r") == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to open file for reading") != NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile("missingdir/file.txt", "w") == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to open file for writing") != NULL);
+        SDL_assert(SDL_PhysFS_IOFromFile("missingdir/file.txt", "a") == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to open file for appending") != NULL);
+
+        SDL_assert(SDL_PhysFS_RemovePath("stream.txt"));
+        SDL_assert(SDL_PhysFS_RemovePath("appended.txt"));
+    }
+
     // SDL_PhysFS_IOStatus
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_OK) == SDL_IO_STATUS_READY);
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_PAST_EOF) == SDL_IO_STATUS_EOF);
@@ -965,14 +1047,14 @@ int main(int argc, char* argv[]) {
         // successful open makes, and fail only the last one, which is the
         // stream SDL_PhysFS_OpenIO() creates.
         callocCount = 0;
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt");
+        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_CloseIO(io));
         SDL_assert(callocCount > 0);
 
         failCallocAt = callocCount;
         callocCount = 0;
-        io = SDL_PhysFS_IOFromFile("res/test.txt");
+        io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         failCallocAt = 0;
         SDL_assert(SDL_SetMemoryFunctions(mallocFunc, originalCalloc, reallocFunc, freeFunc));
         SDL_assert(io == NULL);

@@ -54,7 +54,7 @@ SDL_PHYSFS_DEF bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint)
 SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Unmount(const char* oldDir);
-SDL_PHYSFS_DEF SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename);
+SDL_PHYSFS_DEF SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename, const char* mode);
 SDL_PHYSFS_DEF SDL_Surface* SDL_PhysFS_LoadBMP(const char* filename);
 SDL_PHYSFS_DEF SDL_Surface* SDL_PhysFS_LoadJPG(const char* filename);
 SDL_PHYSFS_DEF SDL_Surface* SDL_PhysFS_LoadPNG(const char* filename);
@@ -86,7 +86,7 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
  *
  * @return The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
  */
-#define SDL_PhysFS_IMG_Load(filename) (IMG_Load_IO(SDL_PhysFS_IOFromFile(filename), true))
+#define SDL_PhysFS_IMG_Load(filename) (IMG_Load_IO(SDL_PhysFS_IOFromFile(filename, NULL), true))
 #endif  // SDL_PhysFS_IMG_Load
 
 #ifndef SDL_PhysFS_STBIMG_Load
@@ -101,7 +101,7 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
  *
  * @see https://github.com/DanielGibson/Snippets/blob/master/SDL_stbimage.h
  */
-#define SDL_PhysFS_STBIMG_Load(filename) (STBIMG_Load_IO(SDL_PhysFS_IOFromFile(filename), true))
+#define SDL_PhysFS_STBIMG_Load(filename) (STBIMG_Load_IO(SDL_PhysFS_IOFromFile(filename, NULL), true))
 #endif  // SDL_PhysFS_STBIMG_Load
 
 #ifndef SDL_PhysFS_MIX_LoadAudio
@@ -116,7 +116,7 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
  *
  * @see https://wiki.libsdl.org/SDL3_mixer/MIX_LoadAudio_IO
  */
-#define SDL_PhysFS_MIX_LoadAudio(mixer, filename, predecode) (MIX_LoadAudio_IO(mixer, SDL_PhysFS_IOFromFile(filename), predecode, true))
+#define SDL_PhysFS_MIX_LoadAudio(mixer, filename, predecode) (MIX_LoadAudio_IO(mixer, SDL_PhysFS_IOFromFile(filename, NULL), predecode, true))
 #endif  // SDL_PhysFS_MIX_LoadAudio
 
 #ifndef SDL_PhysFS_TTF_OpenFont
@@ -130,7 +130,7 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
  *
  * @see https://wiki.libsdl.org/SDL3_ttf/TTF_OpenFontIO
  */
-#define SDL_PhysFS_TTF_OpenFont(filename, ptsize) (TTF_OpenFontIO(SDL_PhysFS_IOFromFile(filename), true, ptsize))
+#define SDL_PhysFS_TTF_OpenFont(filename, ptsize) (TTF_OpenFontIO(SDL_PhysFS_IOFromFile(filename, NULL), true, ptsize))
 #endif  // SDL_PhysFS_TTF_OpenFont
 
 #ifndef SDL_PhysFS_LoadSVG
@@ -144,7 +144,7 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
  * @return The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
  */
 #if SDL_VERSION_ATLEAST(3, 6, 0)
-#define SDL_PhysFS_LoadSVG(filename) (SDL_LoadSVG_IO(SDL_PhysFS_IOFromFile(filename), true))
+#define SDL_PhysFS_LoadSVG(filename) (SDL_LoadSVG_IO(SDL_PhysFS_IOFromFile(filename, NULL), true))
 #else
 #define SDL_PhysFS_LoadSVG(filename) ((void)(filename), SDL_SetError("SDL_PhysFS_LoadSVG requires SDL 3.6.0 or newer"), (SDL_Surface*)NULL)
 #endif
@@ -160,7 +160,7 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
  *
  * @see https://wiki.libsdl.org/SDL3/SDL_AddGamepadMappingsFromIO
  */
-#define SDL_PhysFS_AddGamepadMappings(filename) (SDL_AddGamepadMappingsFromIO(SDL_PhysFS_IOFromFile(filename), true))
+#define SDL_PhysFS_AddGamepadMappings(filename) (SDL_AddGamepadMappingsFromIO(SDL_PhysFS_IOFromFile(filename, NULL), true))
 #endif // SDL_PhysFS_AddGamepadMappings
 
 #ifdef __cplusplus
@@ -811,17 +811,82 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle) {
 }
 
 /**
- * Loads a SDL_IOStream from the given filename in PhysFS.
+ * Opens a SDL_IOStream to the given file in PhysFS, for reading, writing or
+ * appending.
  *
- * @param filename The filename to load from PhysFS.
+ * The mode works like the one given to SDL_IOFromFile():
+ *
+ * - NULL: Same as "rb".
+ * - "r": Reads a file from the search path.
+ * - "w": Writes a file in the write directory, replacing it if it exists.
+ * - "a": Appends to a file in the write directory, creating it if needed.
+ *
+ * A "b" in the mode is accepted and ignored, as PhysFS never translates line
+ * endings. PhysFS cannot open a file for reading and writing at once, so modes
+ * with a "+" are unsupported.
+ *
+ * As with SDL_PhysFS_WriteFile(), files are written relative to the write
+ * directory, while files are read through the search path.
+ *
+ * @code
+ * SDL_IOStream* io = SDL_PhysFS_IOFromFile("log.txt", "a");
+ * SDL_IOprintf(io, "Started\n");
+ * SDL_CloseIO(io);
+ * @endcode
+ *
+ * @param filename The filename to open.
+ * @param mode A string of "r", "w" or "a", optionally followed by "b", or
+ *             NULL to read.
  *
  * @return The resulting SDL_IOStream*, which must be freed with SDL_CloseIO() afterwards. NULL on failure, use SDL_GetError() to see details.
+ *
+ * @see SDL_PhysFS_SetWriteDir()
+ * @see https://wiki.libsdl.org/SDL3/SDL_IOFromFile
  */
-SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename) {
-    PHYSFS_File* handle = PHYSFS_openRead(filename);
-    if (handle == NULL) {
-        SDL_PhysFS_SetError("Failed to open file for reading");
+SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename, const char* mode) {
+    if (filename == NULL) {
+        SDL_InvalidParamError("filename");
         return NULL;
+    }
+    if (mode == NULL) {
+        mode = "rb";
+    }
+    if ((mode[0] != 'r' && mode[0] != 'w' && mode[0] != 'a')) {
+        SDL_InvalidParamError("mode");
+        return NULL;
+    }
+    for (const char* flag = mode + 1; *flag != '\0'; flag++) {
+        if (*flag == '+') {
+            SDL_SetError("SDL_PhysFS_IOFromFile: PhysFS cannot open '%s' for reading and writing at once", filename);
+            return NULL;
+        }
+        if (*flag != 'b') {
+            SDL_InvalidParamError("mode");
+            return NULL;
+        }
+    }
+
+    PHYSFS_File* handle = NULL;
+    if (mode[0] == 'r') {
+        handle = PHYSFS_openRead(filename);
+        if (handle == NULL) {
+            SDL_PhysFS_SetError("Failed to open file for reading");
+            return NULL;
+        }
+    }
+    else if (mode[0] == 'w') {
+        handle = PHYSFS_openWrite(filename);
+        if (handle == NULL) {
+            SDL_PhysFS_SetError("Failed to open file for writing");
+            return NULL;
+        }
+    }
+    else {
+        handle = PHYSFS_openAppend(filename);
+        if (handle == NULL) {
+            SDL_PhysFS_SetError("Failed to open file for appending");
+            return NULL;
+        }
     }
 
     SDL_IOStream* io = SDL_PhysFS_OpenIO(handle);
@@ -842,7 +907,7 @@ SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename) {
  * @return The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
  */
 SDL_Surface* SDL_PhysFS_LoadBMP(const char* filename) {
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename);
+    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename, NULL);
     if (io == NULL) {
         return NULL;
     }
@@ -859,7 +924,7 @@ SDL_Surface* SDL_PhysFS_LoadBMP(const char* filename) {
  */
 SDL_Surface* SDL_PhysFS_LoadJPG(const char* filename) {
 #if SDL_VERSION_ATLEAST(3, 6, 0)
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename);
+    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename, NULL);
     if (io == NULL) {
         return NULL;
     }
@@ -881,7 +946,7 @@ SDL_Surface* SDL_PhysFS_LoadJPG(const char* filename) {
  */
 SDL_Surface* SDL_PhysFS_LoadPNG(const char* filename) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename);
+    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename, NULL);
     if (io == NULL) {
         return NULL;
     }
@@ -903,7 +968,7 @@ SDL_Surface* SDL_PhysFS_LoadPNG(const char* filename) {
  */
 SDL_Surface* SDL_PhysFS_LoadSurface(const char* filename) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename);
+    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename, NULL);
     if (io == NULL) {
         return NULL;
     }
@@ -924,7 +989,7 @@ SDL_Surface* SDL_PhysFS_LoadSurface(const char* filename) {
  * @return True or false depending on if loading was successful. Use SDL_GetError() for details of the failure.
  */
 bool SDL_PhysFS_LoadWAV(const char* filename, SDL_AudioSpec * spec, Uint8 ** audio_buf, Uint32 * audio_len) {
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename);
+    SDL_IOStream* io = SDL_PhysFS_IOFromFile(filename, NULL);
     if (io == NULL) {
         return false;
     }
