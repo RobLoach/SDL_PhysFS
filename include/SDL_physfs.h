@@ -84,9 +84,9 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
 /**
  * Load an image through PhysFS with SDL_image.
  *
- * \param file The file to load from PhysFS.
+ * @param file The file to load from PhysFS.
  *
- * \returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
+ * @returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
  */
 #define SDL_PhysFS_IMG_Load(file) (IMG_Load_IO(SDL_PhysFS_IOFromFile(file, NULL), true))
 #endif  // SDL_PhysFS_IMG_Load
@@ -97,11 +97,11 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
  *
  * Be sure to include both SDL_physfs.h and SDL_stbimage.h for this to function properly.
  *
- * \param file The file to load from PhysFS.
+ * @param file The file to load from PhysFS.
  *
- * \returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
+ * @returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
  *
- * \sa https://github.com/DanielGibson/Snippets/blob/master/SDL_stbimage.h
+ * @sa https://github.com/DanielGibson/Snippets/blob/master/SDL_stbimage.h
  */
 #define SDL_PhysFS_STBIMG_Load(file) (STBIMG_Load_IO(SDL_PhysFS_IOFromFile(file, NULL), true))
 #endif  // SDL_PhysFS_STBIMG_Load
@@ -110,13 +110,13 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
 /**
  * Load a supported audio format with SDL3_mixer through PhysFS.
  *
- * \param mixer The MIX_Mixer* the audio will be played on, or NULL.
- * \param file The file to load from PhysFS.
- * \param predecode A bool; true to decode the whole file into memory up front.
+ * @param mixer The MIX_Mixer* the audio will be played on, or NULL.
+ * @param file The file to load from PhysFS.
+ * @param predecode A bool; true to decode the whole file into memory up front.
  *
- * \returns The MIX_Audio*, or NULL on failure. Use SDL_GetError() to get more information.
+ * @returns The MIX_Audio*, or NULL on failure. Use SDL_GetError() to get more information.
  *
- * \sa https://wiki.libsdl.org/SDL3_mixer/MIX_LoadAudio_IO
+ * @sa https://wiki.libsdl.org/SDL3_mixer/MIX_LoadAudio_IO
  */
 #define SDL_PhysFS_MIX_LoadAudio(mixer, file, predecode) (MIX_LoadAudio_IO(mixer, SDL_PhysFS_IOFromFile(file, NULL), predecode, true))
 #endif  // SDL_PhysFS_MIX_LoadAudio
@@ -125,12 +125,12 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
 /**
  * Load a font with SDL_ttf from PhysFS, at the given size.
  *
- * \param file The file to load from PhysFS.
- * \param ptsize A float point size to use for the newly-opened font.
+ * @param file The file to load from PhysFS.
+ * @param ptsize A float point size to use for the newly-opened font.
  *
- * \returns The TTF_Font*, or NULL on failure. Use SDL_GetError() to get more information.
+ * @returns The TTF_Font*, or NULL on failure. Use SDL_GetError() to get more information.
  *
- * \sa https://wiki.libsdl.org/SDL3_ttf/TTF_OpenFontIO
+ * @sa https://wiki.libsdl.org/SDL3_ttf/TTF_OpenFontIO
  */
 #define SDL_PhysFS_TTF_OpenFont(file, ptsize) (TTF_OpenFontIO(SDL_PhysFS_IOFromFile(file, NULL), true, ptsize))
 #endif  // SDL_PhysFS_TTF_OpenFont
@@ -141,9 +141,9 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
  *
  * Requires SDL 3.6.0 or newer.
  *
- * \param file The file to load from PhysFS.
+ * @param file The file to load from PhysFS.
  *
- * \returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
+ * @returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
  */
 #if SDL_VERSION_ATLEAST(3, 6, 0)
 #define SDL_PhysFS_LoadSVG(file) (SDL_LoadSVG_IO(SDL_PhysFS_IOFromFile(file, NULL), true))
@@ -156,11 +156,11 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
 /**
  * Load a set of gamepad mappings from a file in PhysFS.
  *
- * \param file The file to load from PhysFS.
+ * @param file The file to load from PhysFS.
  *
- * \returns Returns the number of mappings added or -1 on failure; call SDL_GetError() for more information.
+ * @returns Returns the number of mappings added or -1 on failure; call SDL_GetError() for more information.
  *
- * \sa https://wiki.libsdl.org/SDL3/SDL_AddGamepadMappingsFromFile
+ * @sa https://wiki.libsdl.org/SDL3/SDL_AddGamepadMappingsFromFile
  */
 #define SDL_PhysFS_AddGamepadMappingsFromFile(file) (SDL_AddGamepadMappingsFromIO(SDL_PhysFS_IOFromFile(file, NULL), true))
 #endif // SDL_PhysFS_AddGamepadMappingsFromFile
@@ -191,9 +191,9 @@ extern "C" {
 /**
  * Reports the latest PhysFS error to SDL, along with where it happened.
  *
- * \param description A description of the error that occurred.
+ * @param description A description of the error that occurred.
  *
- * \internal
+ * @internal
  */
 #define SDL_PhysFS_ReportError(description) do { SDL_PhysFS_SetError("SDL_physfs.h:%d: %s", __LINE__, description); } while(0)
 #endif
@@ -201,7 +201,7 @@ extern "C" {
 /**
  * PhysFS Allocator Callback to malloc().
  *
- * \internal
+ * @internal
  */
 static void *SDL_PhysFS_AllocatorMalloc(PHYSFS_uint64 size) {
     // On 32-bit platforms, a 64-bit size could wrap around to a small one.
@@ -215,7 +215,7 @@ static void *SDL_PhysFS_AllocatorMalloc(PHYSFS_uint64 size) {
 /**
  * PhysFS Allocator Callback to realloc().
  *
- * \internal
+ * @internal
  */
 static void *SDL_PhysFS_AllocatorRealloc(void *mem, PHYSFS_uint64 size) {
     // On 32-bit platforms, a 64-bit size could wrap around to a small one.
@@ -229,7 +229,7 @@ static void *SDL_PhysFS_AllocatorRealloc(void *mem, PHYSFS_uint64 size) {
 /**
  * PhysFS Allocator Callback to free().
  *
- * \internal
+ * @internal
  */
 static void SDL_PhysFS_AllocatorFree(void *mem) {
     SDL_free(mem);
@@ -238,7 +238,7 @@ static void SDL_PhysFS_AllocatorFree(void *mem) {
 /**
  * Get the version of SDL_PhysFS that is linked against your program.
  *
- * \returns Returns the version of the linked library.
+ * @returns Returns the version of the linked library.
  */
 int SDLCALL SDL_PhysFS_GetVersion(void) {
     return SDL_PHYSFS_VERSION;
@@ -247,11 +247,11 @@ int SDLCALL SDL_PhysFS_GetVersion(void) {
 /**
  * Initialize the PhysFS virtual file system.
  *
- * \param argv0 The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms.
+ * @param argv0 The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms.
  *
- * \returns true on success, false otherwise.
+ * @returns true on success, false otherwise.
  *
- * \sa SDL_PhysFS_Quit()
+ * @sa SDL_PhysFS_Quit()
  */
 bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
     // Set up the memory functions.
@@ -274,7 +274,7 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
 /**
  * Close the PhysFS virtual file system.
  *
- * \returns true on success, false otherwise.
+ * @returns true on success, false otherwise.
  */
 bool SDLCALL SDL_PhysFS_Quit(void) {
     if (PHYSFS_deinit() == 0) {
@@ -294,11 +294,11 @@ bool SDLCALL SDL_PhysFS_Quit(void) {
  * SDL_IO_STATUS_NOT_READY is never returned, as SDL treats it as a non-blocking
  * stream asking to be tried again, which would retry a failed operation forever.
  *
- * \param error The PHYSFS_ErrorCode to convert.
+ * @param error The PHYSFS_ErrorCode to convert.
  *
- * \returns SDL_IO_STATUS_READY for PHYSFS_ERR_OK, otherwise the SDL_IOStatus that best describes the error.
+ * @returns SDL_IO_STATUS_READY for PHYSFS_ERR_OK, otherwise the SDL_IOStatus that best describes the error.
  *
- * \internal
+ * @internal
  */
 static SDL_IOStatus SDL_PhysFS_IOStatus(int error) {
     switch ((PHYSFS_ErrorCode)error) {
@@ -355,12 +355,12 @@ static SDL_IOStatus SDL_PhysFS_IOStatus(int error) {
  *
  * Reading the PhysFS error clears it, as PHYSFS_getLastErrorCode() does.
  *
- * \param fmt A printf()-style message format string.
- * \param ... Additional parameters matching % tokens in the fmt string, if any.
+ * @param fmt A printf()-style message format string.
+ * @param ... Additional parameters matching % tokens in the fmt string, if any.
  *
- * \returns false, so it can be returned straight from a failing function.
+ * @returns false, so it can be returned straight from a failing function.
  *
- * \sa https://wiki.libsdl.org/SDL3/SDL_SetError
+ * @sa https://wiki.libsdl.org/SDL3/SDL_SetError
  */
 bool SDLCALL SDL_PhysFS_SetError(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) {
     // Read the PhysFS error first, as it is cleared once it is read.
@@ -406,15 +406,15 @@ bool SDLCALL SDL_PhysFS_SetError(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) 
  * it is at a different point or end of the search path. Unmount it first to
  * move it.
  *
- * \param newdir Directory or archive to add to the path, in platform-dependent notation.
- * \param mountpoint Location in the interpolated tree that this archive will be "mounted", in platform-independent notation. NULL or "" is equivalent to "/".
- * \param append true to add it to the end of the search path, or false to add it to the front, ahead of everything already mounted.
+ * @param newdir Directory or archive to add to the path, in platform-dependent notation.
+ * @param mountpoint Location in the interpolated tree that this archive will be "mounted", in platform-independent notation. NULL or "" is equivalent to "/".
+ * @param append true to add it to the end of the search path, or false to add it to the front, ahead of everything already mounted.
  *
- * \returns true on success, false otherwise.
+ * @returns true on success, false otherwise.
  *
- * \sa SDL_PhysFS_Unmount()
- * \sa SDL_PhysFS_GetRealDirectory()
- * \sa SDL_PhysFS_GetSearchPath()
+ * @sa SDL_PhysFS_Unmount()
+ * @sa SDL_PhysFS_GetRealDirectory()
+ * @sa SDL_PhysFS_GetSearchPath()
  */
 bool SDLCALL SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool append) {
     if (PHYSFS_mount(newdir, mountpoint, append ? 1 : 0) == 0) {
@@ -440,16 +440,16 @@ bool SDLCALL SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool a
  *
  * The preferences directory is appended to the search path.
  *
- * \param org The name of your organization, passed to SDL_GetPrefPath().
- * \param app The name of your application, passed to SDL_GetPrefPath().
- * \param mountpoint Where to mount it in the tree. NULL or "" is equivalent to "/".
+ * @param org The name of your organization, passed to SDL_GetPrefPath().
+ * @param app The name of your application, passed to SDL_GetPrefPath().
+ * @param mountpoint Where to mount it in the tree. NULL or "" is equivalent to "/".
  *
- * \returns true on success, false otherwise. On failure, nothing is mounted, and
+ * @returns true on success, false otherwise. On failure, nothing is mounted, and
  *         the write directory is left as it was.
  *
- * \sa SDL_PhysFS_Init()
- * \sa SDL_PhysFS_SetWriteDirectory()
- * \sa https://wiki.libsdl.org/SDL3/SDL_GetPrefPath
+ * @sa SDL_PhysFS_Init()
+ * @sa SDL_PhysFS_SetWriteDirectory()
+ * @sa https://wiki.libsdl.org/SDL3/SDL_GetPrefPath
  */
 bool SDLCALL SDL_PhysFS_MountPrefPath(const char *org, const char *app, const char *mountpoint) {
     char *path = SDL_GetPrefPath(org, app);
@@ -509,20 +509,20 @@ bool SDLCALL SDL_PhysFS_MountPrefPath(const char *org, const char *app, const ch
  * SDL_PhysFS_Unmount("assets.zip"); // Frees data.
  * ```
  *
- * \param mem The archive data as a file buffer. Must stay valid until the
+ * @param mem The archive data as a file buffer. Must stay valid until the
  *            archive is unmounted.
- * \param size The size of the file buffer.
- * \param newdir Filename that can represent this stream.
- * \param mountpoint The location in the tree that the archive will be mounted.
- * \param free_on_unmount If true, PhysFS frees mem with SDL_free() when it is
+ * @param size The size of the file buffer.
+ * @param newdir Filename that can represent this stream.
+ * @param mountpoint The location in the tree that the archive will be mounted.
+ * @param free_on_unmount If true, PhysFS frees mem with SDL_free() when it is
  *                        unmounted. Only applies when the mount succeeds.
  *
- * \returns true on success, false otherwise, including when newdir is already
+ * @returns true on success, false otherwise, including when newdir is already
  *         mounted.
  *
- * \sa SDL_PhysFS_Mount()
- * \sa SDL_PhysFS_Mount_IO()
- * \sa SDL_PhysFS_Unmount()
+ * @sa SDL_PhysFS_Mount()
+ * @sa SDL_PhysFS_Mount_IO()
+ * @sa SDL_PhysFS_Unmount()
  */
 bool SDLCALL SDL_PhysFS_MountFromMem(const void *mem, size_t size, const char *newdir, const char *mountpoint, bool free_on_unmount) {
     if (mem == NULL) {
@@ -556,15 +556,15 @@ bool SDLCALL SDL_PhysFS_MountFromMem(const void *mem, size_t size, const char *n
  * so unlike SDL_PhysFS_MountFromMem() there is nothing for the caller to
  * keep alive or free afterwards.
  *
- * \param src The IOStream to mount.
- * \param newdir Filename that can represent this stream.
- * \param mountpoint The location in the tree that the archive will be mounted.
- * \param closeio if true, calls SDL_CloseIO() on src before returning, even in the case of an error.
+ * @param src The IOStream to mount.
+ * @param newdir Filename that can represent this stream.
+ * @param mountpoint The location in the tree that the archive will be mounted.
+ * @param closeio if true, calls SDL_CloseIO() on src before returning, even in the case of an error.
  *
- * \returns true on success, false otherwise, including when newdir is already
+ * @returns true on success, false otherwise, including when newdir is already
  *         mounted.
  *
- * \sa SDL_PhysFS_Mount()
+ * @sa SDL_PhysFS_Mount()
  */
 bool SDLCALL SDL_PhysFS_Mount_IO(SDL_IOStream *src, const char *newdir, const char *mountpoint, bool closeio) {
     if (src == NULL || newdir == NULL) {
@@ -609,11 +609,11 @@ bool SDLCALL SDL_PhysFS_Mount_IO(SDL_IOStream *src, const char *newdir, const ch
 /**
  * Unmounts the given directory or archive.
  *
- * \param olddir The directory that was supplied to MountPhysFS's newdir.
+ * @param olddir The directory that was supplied to MountPhysFS's newdir.
  *
- * \returns true on success, false otherwise.
+ * @returns true on success, false otherwise.
  *
- * \sa SDL_PhysFS_Mount()
+ * @sa SDL_PhysFS_Mount()
  */
 bool SDLCALL SDL_PhysFS_Unmount(const char *olddir) {
     if (PHYSFS_unmount(olddir) == 0) {
@@ -631,7 +631,7 @@ bool SDLCALL SDL_PhysFS_Unmount(const char *olddir) {
  * reads it only once, and uses it for both the message and the status. As this
  * is only called on failure, it never reports SDL_IO_STATUS_READY.
  *
- * \internal
+ * @internal
  */
 static void SDL_PhysFS_IOError(const char *description, int line, SDL_IOStatus *status) {
     const PHYSFS_ErrorCode err = PHYSFS_getLastErrorCode();
@@ -653,7 +653,7 @@ static void SDL_PhysFS_IOError(const char *description, int line, SDL_IOStatus *
 /**
  * Reports a SDL_IOStream callback being given a NULL PHYSFS_File.
  *
- * \internal
+ * @internal
  */
 static void SDL_PhysFS_IOInvalidHandle(SDL_IOStatus *status) {
     SDL_InvalidParamError("userdata");
@@ -665,7 +665,7 @@ static void SDL_PhysFS_IOInvalidHandle(SDL_IOStatus *status) {
 /**
  * SDL_IOStream callback: size.
  *
- * \internal
+ * @internal
  */
 static Sint64 SDLCALL SDL_PhysFS_GetIOSize(void *userdata) {
     PHYSFS_File *handle = (PHYSFS_File *)userdata;
@@ -688,7 +688,7 @@ static Sint64 SDLCALL SDL_PhysFS_GetIOSize(void *userdata) {
 /**
  * SDL_IOStream callback: seek.
  *
- * \internal
+ * @internal
  */
 static Sint64 SDLCALL SDL_PhysFS_SeekIO(void *userdata, Sint64 offset, SDL_IOWhence whence) {
     PHYSFS_File *handle = (PHYSFS_File *)userdata;
@@ -757,7 +757,7 @@ static Sint64 SDLCALL SDL_PhysFS_SeekIO(void *userdata, Sint64 offset, SDL_IOWhe
 /**
  * SDL_IOStream callback: read.
  *
- * \internal
+ * @internal
  */
 static size_t SDLCALL SDL_PhysFS_ReadIO(void *userdata, void *ptr, size_t size, SDL_IOStatus *status) {
     PHYSFS_File *handle = (PHYSFS_File *)userdata;
@@ -791,7 +791,7 @@ static size_t SDLCALL SDL_PhysFS_ReadIO(void *userdata, void *ptr, size_t size, 
 /**
  * SDL_IOStream callback: write.
  *
- * \internal
+ * @internal
  */
 static size_t SDLCALL SDL_PhysFS_WriteIO(void *userdata, const void *ptr, size_t size, SDL_IOStatus *status) {
     PHYSFS_File *handle = (PHYSFS_File *)userdata;
@@ -817,7 +817,7 @@ static size_t SDLCALL SDL_PhysFS_WriteIO(void *userdata, const void *ptr, size_t
 /**
  * SDL_IOStream callback: flush.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_FlushIO(void *userdata, SDL_IOStatus *status) {
     PHYSFS_File *handle = (PHYSFS_File *)userdata;
@@ -844,7 +844,7 @@ static bool SDLCALL SDL_PhysFS_FlushIO(void *userdata, SDL_IOStatus *status) {
  * stays with PhysFS until SDL_PhysFS_Quit() closes it, which only succeeds once
  * the handle can be flushed.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_CloseIO(void *userdata) {
     PHYSFS_File *handle = (PHYSFS_File *)userdata;
@@ -876,9 +876,9 @@ static bool SDLCALL SDL_PhysFS_CloseIO(void *userdata) {
  * SDL_CloseIO(). If closing the handle fails, SDL_CloseIO() returns false, and
  * the handle stays open in PhysFS until SDL_PhysFS_Quit().
  *
- * \param handle The PhysFS file handle to wrap.
+ * @param handle The PhysFS file handle to wrap.
  *
- * \returns The SDL_IOStream*, or NULL on failure. Use SDL_GetError() for details. On failure, the caller keeps ownership of the handle, and must close it with PHYSFS_close().
+ * @returns The SDL_IOStream*, or NULL on failure. Use SDL_GetError() for details. On failure, the caller keeps ownership of the handle, and must close it with PHYSFS_close().
  */
 SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handle) {
     if (handle == NULL) {
@@ -921,14 +921,14 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
  * SDL_CloseIO(io);
  * ```
  *
- * \param file The file to open.
- * \param mode A string of "r", "w" or "a", optionally followed by "b", or
+ * @param file The file to open.
+ * @param mode A string of "r", "w" or "a", optionally followed by "b", or
  *             NULL to read.
  *
- * \returns The resulting SDL_IOStream*, which must be freed with SDL_CloseIO() afterwards. NULL on failure, use SDL_GetError() to see details.
+ * @returns The resulting SDL_IOStream*, which must be freed with SDL_CloseIO() afterwards. NULL on failure, use SDL_GetError() to see details.
  *
- * \sa SDL_PhysFS_SetWriteDirectory()
- * \sa https://wiki.libsdl.org/SDL3/SDL_IOFromFile
+ * @sa SDL_PhysFS_SetWriteDirectory()
+ * @sa https://wiki.libsdl.org/SDL3/SDL_IOFromFile
  */
 SDL_IOStream * SDLCALL SDL_PhysFS_IOFromFile(const char *file, const char *mode) {
     if (file == NULL) {
@@ -989,9 +989,9 @@ SDL_IOStream * SDLCALL SDL_PhysFS_IOFromFile(const char *file, const char *mode)
 /**
  * Loads a bitmap file from PhysFS into an SDL_Surface.
  *
- * \param file The BMP file to load.
+ * @param file The BMP file to load.
  *
- * \returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
+ * @returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
  */
 SDL_Surface * SDLCALL SDL_PhysFS_LoadBMP(const char *file) {
     SDL_IOStream *io = SDL_PhysFS_IOFromFile(file, NULL);
@@ -1005,9 +1005,9 @@ SDL_Surface * SDLCALL SDL_PhysFS_LoadBMP(const char *file) {
 /**
  * Loads a JPG file from PhysFS.
  *
- * \param file The JPG file to load.
+ * @param file The JPG file to load.
  *
- * \returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
+ * @returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
  */
 SDL_Surface * SDLCALL SDL_PhysFS_LoadJPG(const char *file) {
 #if SDL_VERSION_ATLEAST(3, 6, 0)
@@ -1027,9 +1027,9 @@ SDL_Surface * SDLCALL SDL_PhysFS_LoadJPG(const char *file) {
 /**
  * Loads a PNG file from PhysFS.
  *
- * \param file The PNG file to load.
+ * @param file The PNG file to load.
  *
- * \returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
+ * @returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
  */
 SDL_Surface * SDLCALL SDL_PhysFS_LoadPNG(const char *file) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
@@ -1049,9 +1049,9 @@ SDL_Surface * SDLCALL SDL_PhysFS_LoadPNG(const char *file) {
 /**
  * Loads a surface from any supported image format through PhysFS.
  *
- * \param file The image file to load.
+ * @param file The image file to load.
  *
- * \returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
+ * @returns The SDL_Surface, or NULL on failure, use SDL_GetError() for details.
  */
 SDL_Surface * SDLCALL SDL_PhysFS_LoadSurface(const char *file) {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
@@ -1071,14 +1071,14 @@ SDL_Surface * SDLCALL SDL_PhysFS_LoadSurface(const char *file) {
 /**
  * Loads a WAVE file from PhysFS.
  *
- * \param path The WAVE file to load.
- * \param spec Filled in with the audio format of the file.
- * \param audio_buf Filled in with an audio buffer, to be freed with SDL_free().
- * \param audio_len Filled in with the length of the audio buffer, in bytes.
+ * @param path The WAVE file to load.
+ * @param spec Filled in with the audio format of the file.
+ * @param audio_buf Filled in with an audio buffer, to be freed with SDL_free().
+ * @param audio_len Filled in with the length of the audio buffer, in bytes.
  *
- * \returns true on success, false otherwise. Use SDL_GetError() for details.
+ * @returns true on success, false otherwise. Use SDL_GetError() for details.
  *
- * \sa https://wiki.libsdl.org/SDL3/SDL_LoadWAV
+ * @sa https://wiki.libsdl.org/SDL3/SDL_LoadWAV
  */
 bool SDLCALL SDL_PhysFS_LoadWAV(const char *path, SDL_AudioSpec *spec, Uint8 **audio_buf, Uint32 *audio_len) {
     SDL_IOStream *io = SDL_PhysFS_IOFromFile(path, NULL);
@@ -1099,10 +1099,10 @@ bool SDLCALL SDL_PhysFS_LoadWAV(const char *path, SDL_AudioSpec *spec, Uint8 **a
  * hold less data than its reported length, as happens with a truncated or
  * corrupt archive, this fails rather than returning a partial buffer.
  *
- * \param file The file to load.
- * \param datasize Where to put the resulting size of the file.
+ * @param file The file to load.
+ * @param datasize Where to put the resulting size of the file.
  *
- * \returns A new memory buffer containing all the data from the file. NULL on failure, use SDL_GetError() for details.
+ * @returns A new memory buffer containing all the data from the file. NULL on failure, use SDL_GetError() for details.
  */
 void * SDLCALL SDL_PhysFS_LoadFile(const char *file, size_t *datasize) {
     if (file == NULL) {
@@ -1218,15 +1218,15 @@ void * SDLCALL SDL_PhysFS_LoadFile(const char *file, size_t *datasize) {
  * fails, such as when its final flush fails, so does this. PhysFS then keeps the
  * file open until SDL_PhysFS_Quit().
  *
- * \param file The file to write, relative to the write directory.
- * \param data The data to write. May be NULL only when datasize is 0.
- * \param datasize The number of bytes to write.
+ * @param file The file to write, relative to the write directory.
+ * @param data The data to write. May be NULL only when datasize is 0.
+ * @param datasize The number of bytes to write.
  *
- * \returns true on success, false otherwise. Use SDL_GetError() for details.
+ * @returns true on success, false otherwise. Use SDL_GetError() for details.
  *
- * \sa SDL_PhysFS_LoadFile()
- * \sa SDL_PhysFS_SetWriteDirectory()
- * \sa https://wiki.libsdl.org/SDL3/SDL_SaveFile
+ * @sa SDL_PhysFS_LoadFile()
+ * @sa SDL_PhysFS_SetWriteDirectory()
+ * @sa https://wiki.libsdl.org/SDL3/SDL_SaveFile
  */
 bool SDLCALL SDL_PhysFS_SaveFile(const char *file, const void *data, size_t datasize) {
     if (file == NULL) {
@@ -1266,9 +1266,9 @@ bool SDLCALL SDL_PhysFS_SaveFile(const char *file, const void *data, size_t data
 /**
  * Sets the directory where PhysFS will write files.
  *
- * \returns true on success, false otherwise.
+ * @returns true on success, false otherwise.
  *
- * \sa SDL_PhysFS_SaveFile()
+ * @sa SDL_PhysFS_SaveFile()
  */
 bool SDLCALL SDL_PhysFS_SetWriteDirectory(const char *path) {
     if (PHYSFS_setWriteDir(path) == 0) {
@@ -1282,9 +1282,9 @@ bool SDLCALL SDL_PhysFS_SetWriteDirectory(const char *path) {
 /**
  * Gets the current PhysFS write directory.
  *
- * \returns The current write directory, or NULL if none is set.
+ * @returns The current write directory, or NULL if none is set.
  *
- * \sa SDL_PhysFS_SetWriteDirectory()
+ * @sa SDL_PhysFS_SetWriteDirectory()
  */
 const char * SDLCALL SDL_PhysFS_GetWriteDirectory(void) {
     return PHYSFS_getWriteDir();
@@ -1296,12 +1296,12 @@ const char * SDLCALL SDL_PhysFS_GetWriteDirectory(void) {
  *
  * Succeeds if the directory already exists.
  *
- * \param path The directory to create, in platform-independent notation.
+ * @param path The directory to create, in platform-independent notation.
  *
- * \returns true on success, false otherwise. Use SDL_GetError() for details.
+ * @returns true on success, false otherwise. Use SDL_GetError() for details.
  *
- * \sa SDL_PhysFS_SetWriteDirectory()
- * \sa SDL_PhysFS_RemovePath()
+ * @sa SDL_PhysFS_SetWriteDirectory()
+ * @sa SDL_PhysFS_RemovePath()
  */
 bool SDLCALL SDL_PhysFS_CreateDirectory(const char *path) {
     if (path == NULL) {
@@ -1321,12 +1321,12 @@ bool SDLCALL SDL_PhysFS_CreateDirectory(const char *path) {
  *
  * Directories must be empty before they can be removed.
  *
- * \param path The file or directory to delete, in platform-independent notation.
+ * @param path The file or directory to delete, in platform-independent notation.
  *
- * \returns true on success, false otherwise. Use SDL_GetError() for details.
+ * @returns true on success, false otherwise. Use SDL_GetError() for details.
  *
- * \sa SDL_PhysFS_SetWriteDirectory()
- * \sa SDL_PhysFS_CreateDirectory()
+ * @sa SDL_PhysFS_SetWriteDirectory()
+ * @sa SDL_PhysFS_CreateDirectory()
  */
 bool SDLCALL SDL_PhysFS_RemovePath(const char *path) {
     if (path == NULL) {
@@ -1344,7 +1344,7 @@ bool SDLCALL SDL_PhysFS_RemovePath(const char *path) {
 /**
  * State shared between SDL_PhysFS_EnumerateDirectory() and its PhysFS callback.
  *
- * \internal
+ * @internal
  */
 typedef struct SDL_PhysFS_EnumerateData {
     SDL_EnumerateDirectoryCallback callback;
@@ -1356,7 +1356,7 @@ typedef struct SDL_PhysFS_EnumerateData {
 /**
  * The callback that will be used for SDL_PhysFS directory enumeration.
  *
- * \internal
+ * @internal
  */
 static PHYSFS_EnumerateCallbackResult SDL_PhysFS_EnumerateCallback(void *data, const char *origdir, const char *fname) {
     (void)origdir;
@@ -1384,11 +1384,11 @@ static PHYSFS_EnumerateCallbackResult SDL_PhysFS_EnumerateCallback(void *data, c
  * the entry. When enumerating the root ("" or "/"), `dirname` is "" so paths
  * stay relative.
  *
- * \param path The path of the directory to enumerate.
- * \param callback A function that is called for each entry in the directory.
- * \param userdata A pointer that is passed to the callback.
+ * @param path The path of the directory to enumerate.
+ * @param callback A function that is called for each entry in the directory.
+ * @param userdata A pointer that is passed to the callback.
  *
- * \returns true on success or if the callback returned SDL_ENUM_SUCCESS, or
+ * @returns true on success or if the callback returned SDL_ENUM_SUCCESS, or
  *         false if there was a problem or the callback returned
  *         SDL_ENUM_FAILURE. Use SDL_GetError() for details.
  *
@@ -1441,7 +1441,7 @@ bool SDLCALL SDL_PhysFS_EnumerateDirectory(const char *path, SDL_EnumerateDirect
  *
  * PhysFS reports -1 for timestamps an archive does not carry, which becomes 0.
  *
- * \internal
+ * @internal
  */
 static SDL_Time SDL_PhysFS_StatTime(PHYSFS_sint64 seconds) {
     if (seconds < 0) {
@@ -1470,14 +1470,14 @@ static SDL_Time SDL_PhysFS_StatTime(PHYSFS_sint64 seconds) {
  * SDL_PATHTYPE_OTHER rather than the type of whatever it points at. Archives
  * that carry no timestamps report 0 for the time fields.
  *
- * \param path The path to query, in platform-independent notation.
- * \param info Where to put the resulting information. May be NULL to only test
+ * @param path The path to query, in platform-independent notation.
+ * @param info Where to put the resulting information. May be NULL to only test
  *             whether the path exists.
  *
- * \returns true on success, false if the path does not exist or could not be
+ * @returns true on success, false if the path does not exist or could not be
  *         queried. Use SDL_GetError() for details.
  *
- * \sa SDL_PhysFS_EnumerateDirectory()
+ * @sa SDL_PhysFS_EnumerateDirectory()
  */
 bool SDLCALL SDL_PhysFS_GetPathInfo(const char *path, SDL_PathInfo *info) {
     if (info != NULL) {
@@ -1527,7 +1527,7 @@ bool SDLCALL SDL_PhysFS_GetPathInfo(const char *path, SDL_PathInfo *info) {
 /**
  * SDL_StorageInterface callback: enumerate, for SDL_PhysFS_GlobDirectory().
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_GlobEnumerate(void *userdata, const char *path, SDL_EnumerateDirectoryCallback callback, void *callback_userdata) {
     (void)userdata;
@@ -1537,7 +1537,7 @@ static bool SDLCALL SDL_PhysFS_GlobEnumerate(void *userdata, const char *path, S
 /**
  * SDL_StorageInterface callback: info, for SDL_PhysFS_GlobDirectory().
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_GlobInfo(void *userdata, const char *path, SDL_PathInfo *info) {
     (void)userdata;
@@ -1564,17 +1564,17 @@ static bool SDLCALL SDL_PhysFS_GlobInfo(void *userdata, const char *path, SDL_Pa
  * SDL_free(files);
  * ```
  *
- * \param path The path of the directory to enumerate. "" or NULL is the root.
- * \param pattern The pattern that files in the directory must match. Can be NULL.
- * \param flags SDL_GLOB_* bitflags that affect this search.
- * \param count On return, the number of entries in the returned array. Can be NULL.
+ * @param path The path of the directory to enumerate. "" or NULL is the root.
+ * @param pattern The pattern that files in the directory must match. Can be NULL.
+ * @param flags SDL_GLOB_* bitflags that affect this search.
+ * @param count On return, the number of entries in the returned array. Can be NULL.
  *
- * \returns A NULL-terminated array of strings, or NULL on failure. Use
+ * @returns A NULL-terminated array of strings, or NULL on failure. Use
  *         SDL_GetError() for details. This is a single allocation that should
  *         be freed with SDL_free() when it is no longer needed.
  *
- * \sa SDL_PhysFS_EnumerateDirectory()
- * \sa https://wiki.libsdl.org/SDL3/SDL_GlobDirectory
+ * @sa SDL_PhysFS_EnumerateDirectory()
+ * @sa https://wiki.libsdl.org/SDL3/SDL_GlobDirectory
  */
 char ** SDLCALL SDL_PhysFS_GlobDirectory(const char *path, const char *pattern, SDL_GlobFlags flags, int *count) {
     if (count != NULL) {
@@ -1607,7 +1607,7 @@ char ** SDLCALL SDL_PhysFS_GlobDirectory(const char *path, const char *pattern, 
 /**
  * State shared between SDL_PhysFS_ExtractDirectory() and its callback.
  *
- * \internal
+ * @internal
  */
 typedef struct SDL_PhysFS_ExtractData {
     const char *dest;
@@ -1617,7 +1617,7 @@ typedef struct SDL_PhysFS_ExtractData {
 /**
  * Copies a file from PhysFS to the real file system, a chunk at a time.
  *
- * \internal
+ * @internal
  */
 static bool SDL_PhysFS_ExtractFile(const char *source, const char *dest) {
     SDL_IOStream *in = SDL_PhysFS_IOFromFile(source, NULL);
@@ -1661,7 +1661,7 @@ static bool SDL_PhysFS_ExtractFile(const char *source, const char *dest) {
 /**
  * The callback that will be used for each entry in SDL_PhysFS_ExtractDirectory().
  *
- * \internal
+ * @internal
  */
 static SDL_EnumerationResult SDLCALL SDL_PhysFS_ExtractCallback(void *userdata, const char *dirname, const char *fname) {
     SDL_PhysFS_ExtractData *data = (SDL_PhysFS_ExtractData *)userdata;
@@ -1718,12 +1718,12 @@ static SDL_EnumerationResult SDLCALL SDL_PhysFS_ExtractCallback(void *userdata, 
  * fine. On failure, whatever was extracted before the failure is left behind,
  * for the caller to clean up.
  *
- * \param path The directory in PhysFS to extract. "" or "/" is the root.
- * \param dest The directory on the real file system to extract into.
+ * @param path The directory in PhysFS to extract. "" or "/" is the root.
+ * @param dest The directory on the real file system to extract into.
  *
- * \returns true on success, false otherwise. Use SDL_GetError() for details.
+ * @returns true on success, false otherwise. Use SDL_GetError() for details.
  *
- * \sa SDL_PhysFS_EnumerateDirectory()
+ * @sa SDL_PhysFS_EnumerateDirectory()
  */
 bool SDLCALL SDL_PhysFS_ExtractDirectory(const char *path, const char *dest) {
     if (path == NULL) {
@@ -1778,7 +1778,7 @@ bool SDLCALL SDL_PhysFS_ExtractDirectory(const char *path, const char *dest) {
 /**
  * SDL_StorageInterface callback: ready.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageReady(void *userdata) {
     (void)userdata;
@@ -1788,7 +1788,7 @@ static bool SDLCALL SDL_PhysFS_StorageReady(void *userdata) {
 /**
  * SDL_StorageInterface callback: enumerate.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageEnumerate(void *userdata, const char *path, SDL_EnumerateDirectoryCallback callback, void *callback_userdata) {
     (void)userdata;
@@ -1798,7 +1798,7 @@ static bool SDLCALL SDL_PhysFS_StorageEnumerate(void *userdata, const char *path
 /**
  * SDL_StorageInterface callback: info.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageInfo(void *userdata, const char *path, SDL_PathInfo *info) {
     (void)userdata;
@@ -1810,7 +1810,7 @@ static bool SDLCALL SDL_PhysFS_StorageInfo(void *userdata, const char *path, SDL
  *
  * As with SDL's own storage, the file has to be exactly the given length.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageReadFile(void *userdata, const char *path, void *destination, Uint64 length) {
     (void)userdata;
@@ -1859,7 +1859,7 @@ static bool SDLCALL SDL_PhysFS_StorageReadFile(void *userdata, const char *path,
 /**
  * SDL_StorageInterface callback: write_file.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageWriteFile(void *userdata, const char *path, const void *source, Uint64 length) {
     (void)userdata;
@@ -1873,7 +1873,7 @@ static bool SDLCALL SDL_PhysFS_StorageWriteFile(void *userdata, const char *path
 /**
  * SDL_StorageInterface callback: mkdir.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageMkdir(void *userdata, const char *path) {
     (void)userdata;
@@ -1883,7 +1883,7 @@ static bool SDLCALL SDL_PhysFS_StorageMkdir(void *userdata, const char *path) {
 /**
  * SDL_StorageInterface callback: remove.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageRemove(void *userdata, const char *path) {
     (void)userdata;
@@ -1896,7 +1896,7 @@ static bool SDLCALL SDL_PhysFS_StorageRemove(void *userdata, const char *path) {
  * Reads oldpath from the search path, and writes newpath to the write
  * directory.
  *
- * \internal
+ * @internal
  */
 static bool SDLCALL SDL_PhysFS_StorageCopy(void *userdata, const char *oldpath, const char *newpath) {
     (void)userdata;
@@ -1947,9 +1947,9 @@ static bool SDLCALL SDL_PhysFS_StorageCopy(void *userdata, const char *oldpath, 
  * no state of its own, so it can be opened before PhysFS is initialized, and
  * it should be closed with SDL_CloseStorage() when it is no longer needed.
  *
- * \returns The SDL_Storage*, or NULL on failure. Use SDL_GetError() for details.
+ * @returns The SDL_Storage*, or NULL on failure. Use SDL_GetError() for details.
  *
- * \sa https://wiki.libsdl.org/SDL3/CategoryStorage
+ * @sa https://wiki.libsdl.org/SDL3/CategoryStorage
  */
 SDL_Storage * SDLCALL SDL_PhysFS_OpenStorage(void) {
     SDL_StorageInterface iface;
@@ -1972,15 +1972,15 @@ SDL_Storage * SDLCALL SDL_PhysFS_OpenStorage(void) {
  * found first in the search path. This tells which one that is, such as to see
  * whether a mod has overridden a file.
  *
- * \param file The file to look for, in platform-independent notation.
+ * @param file The file to look for, in platform-independent notation.
  *
- * \returns The newdir that the file was mounted from, as given to
+ * @returns The newdir that the file was mounted from, as given to
  *         SDL_PhysFS_Mount(), or NULL if it is not in the search path. Use
  *         SDL_GetError() for details. The string is owned by PhysFS, and stays
  *         valid until that directory is unmounted.
  *
- * \sa SDL_PhysFS_Mount()
- * \sa SDL_PhysFS_GetSearchPath()
+ * @sa SDL_PhysFS_Mount()
+ * @sa SDL_PhysFS_GetSearchPath()
  */
 const char * SDLCALL SDL_PhysFS_GetRealDirectory(const char *file) {
     if (file == NULL) {
@@ -2007,13 +2007,13 @@ const char * SDLCALL SDL_PhysFS_GetRealDirectory(const char *file) {
 /**
  * Gets where a mounted directory or archive is mounted in the tree.
  *
- * \param dir The newdir that was given to SDL_PhysFS_Mount().
+ * @param dir The newdir that was given to SDL_PhysFS_Mount().
  *
- * \returns The mount point, which always ends with a "/", or "/" for the root.
+ * @returns The mount point, which always ends with a "/", or "/" for the root.
  *         NULL if dir is not mounted. Use SDL_GetError() for details. The
  *         string is owned by PhysFS, and stays valid until dir is unmounted.
  *
- * \sa SDL_PhysFS_Mount()
+ * @sa SDL_PhysFS_Mount()
  */
 const char * SDLCALL SDL_PhysFS_GetMountPoint(const char *dir) {
     if (dir == NULL) {
@@ -2043,14 +2043,14 @@ const char * SDLCALL SDL_PhysFS_GetMountPoint(const char *dir) {
  * SDL_free(searchpath);
  * ```
  *
- * \param count On return, the number of entries in the returned array. Can be NULL.
+ * @param count On return, the number of entries in the returned array. Can be NULL.
  *
- * \returns A NULL-terminated array of the newdir of each mount, or NULL on
+ * @returns A NULL-terminated array of the newdir of each mount, or NULL on
  *         failure. Use SDL_GetError() for details. This is a single
  *         allocation that should be freed with SDL_free() when it is no longer
  *         needed.
  *
- * \sa SDL_PhysFS_Mount()
+ * @sa SDL_PhysFS_Mount()
  */
 char ** SDLCALL SDL_PhysFS_GetSearchPath(int *count) {
     if (count != NULL) {
