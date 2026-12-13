@@ -99,9 +99,9 @@ SDL_IOStream *SDL_PhysFS_IOFromHandle(PHYSFS_File *handle); // Only when physfs.
 void *SDL_PhysFS_LoadFile(const char *file, size_t *datasize); // Free with SDL_free()
 bool SDL_PhysFS_SaveFile(const char *file, const void *data, size_t datasize);
 SDL_Surface *SDL_PhysFS_LoadBMP(const char *file);
-SDL_Surface *SDL_PhysFS_LoadJPG(const char *file);     // SDL 3.6.0+
-SDL_Surface *SDL_PhysFS_LoadPNG(const char *file);     // SDL 3.4.0+
-SDL_Surface *SDL_PhysFS_LoadSurface(const char *file); // SDL 3.4.0+
+SDL_Surface *SDL_PhysFS_LoadJPG(const char *file);
+SDL_Surface *SDL_PhysFS_LoadPNG(const char *file);
+SDL_Surface *SDL_PhysFS_LoadSurface(const char *file);
 bool SDL_PhysFS_LoadWAV(const char *path, SDL_AudioSpec *spec, Uint8 **audio_buf, Uint32 *audio_len);
 
 // File system
@@ -116,7 +116,7 @@ bool SDL_PhysFS_ExtractDirectory(const char *path, const char *dest);
 SDL_Storage *SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
 
 // Optional Integrations
-SDL_Surface *SDL_PhysFS_LoadSVG(const char *file);     // SDL 3.6.0+
+SDL_Surface *SDL_PhysFS_LoadSVG(const char *file);
 int SDL_PhysFS_AddGamepadMappingsFromFile(const char *file);
 SDL_Surface *SDL_PhysFS_IMG_Load(const char *file);    // SDL3_image
 MIX_Audio *SDL_PhysFS_MIX_LoadAudio(MIX_Mixer *mixer, const char *file, bool predecode); // SDL3_mixer
@@ -194,29 +194,6 @@ SDL_PhysFS_Unmount("assets.zip"); // Frees data.
 ```
 
 `SDL_PhysFS_Mount_IO()` always takes ownership of the data it reads and frees it on unmount, so there is nothing left to clean up.
-
-## Upgrading from 3.x
-
-4.0 renames the API to follow SDL3's naming. The header is now `SDL_physfs.h`, lowercase like `SDL_image.h` and `SDL_ttf.h`.
-
-| 3.x | 4.0 |
-| --- | --- |
-| `#include "SDL_PhysFS.h"` | `#include "SDL_physfs.h"` |
-| `SDL_PhysFS_InitEx(argv[0], org, app)` | `SDL_PhysFS_Init(argv[0])`, then `SDL_PhysFS_MountPrefPath(org, app, "pref")` |
-| `SDL_PhysFS_Mount(newdir, mountpoint)` | `SDL_PhysFS_Mount(newdir, mountpoint, true)` |
-| `SDL_PhysFS_MountFromMemory(data, size, newdir, mountpoint)` | `SDL_PhysFS_MountFromMem(data, size, newdir, mountpoint, false)` |
-| `SDL_PhysFS_MountFromIO(src, newdir, mountpoint, closeio)` | `SDL_PhysFS_Mount_IO(src, newdir, mountpoint, closeio)` |
-| `SDL_PhysFS_IOFromFile(file)` | `SDL_PhysFS_IOFromFile(file, NULL)` |
-| `SDL_PhysFS_OpenIO(handle)` | `SDL_PhysFS_IOFromHandle(handle)` |
-| `SDL_PhysFS_WriteFile(file, data, size)`, returning the size written | `SDL_PhysFS_SaveFile(file, data, size)`, returning `bool` |
-| `SDL_PhysFS_SetWriteDir(path)` / `SDL_PhysFS_GetWriteDir()` | `SDL_PhysFS_SetWriteDirectory(path)` / `SDL_PhysFS_GetWriteDirectory()` |
-| `SDL_PhysFS_LoadDirectoryFiles(dir)` / `SDL_PhysFS_FreeDirectoryFiles(files)` | `SDL_PhysFS_GlobDirectory(dir, "*", 0, &count)` / `SDL_free(files)` |
-| `SDL_PhysFS_Exists(path)` | `SDL_PhysFS_GetPathInfo(path, NULL)` |
-| `SDL_PhysFS_AddGamepadMappings(file)` | `SDL_PhysFS_AddGamepadMappingsFromFile(file)` |
-| `SDL_PhysFS_IOStatus(error)` | Removed, as it is only used internally |
-| `SDL_PhysFS_MIX_LoadAudio(file)`, returning `Mix_Music*` | `SDL_PhysFS_MIX_LoadAudio(mixer, file, predecode)`, returning `MIX_Audio*`, as `MIX_LoadAudio_IO()` does |
-
-`SDL_PhysFS_SaveFile()` returns `true` for an empty file, where `SDL_PhysFS_WriteFile()` returned 0 for both an empty file and a failure.
 
 ## License
 
