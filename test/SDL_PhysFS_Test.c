@@ -1301,9 +1301,9 @@ int main(int argc, char *argv[]) {
         SDL_assert(SDL_PhysFS_SetError("Nothing from PhysFS") == false);
         SDL_assert(SDL_strcmp(SDL_GetError(), "Nothing from PhysFS") == 0);
 
-        // A PhysFS failure inside SDL_PhysFS reports both where and why.
+        // A PhysFS failure inside SDL_PhysFS reports what failed, and why.
         SDL_assert(SDL_PhysFS_Mount("notfound.zip", "notfound", true) == false);
-        SDL_assert(SDL_strstr(SDL_GetError(), "SDL_physfs.h:") != NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "SDL_physfs.h") == NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to mount (") != NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
     }
