@@ -83,6 +83,20 @@ static void* SDLCALL failingCalloc(size_t nmemb, size_t size) {
     return originalCalloc(nmemb, size);
 }
 
+// A free() that notes when it is given watchedPointer, to see when PhysFS
+// frees a buffer that was handed over to it.
+static SDL_free_func originalFree;
+static void* watchedPointer = NULL;
+static bool watchedFreed = false;
+
+static void SDLCALL trackingFree(void* mem) {
+    if (mem != NULL && mem == watchedPointer) {
+        watchedFreed = true;
+    }
+
+    originalFree(mem);
+}
+
 static SDL_malloc_func originalMalloc;
 static int mallocCount = 0;
 static int failMallocAt = 0;
@@ -587,11 +601,11 @@ int main(int argc, char* argv[]) {
         size_t zipSize;
         void* zipData = SDL_PhysFS_LoadFile("res/test.zip", &zipSize);
         SDL_assert(zipData != NULL);
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "test.zip", "zip"));
+        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "test.zip", "zip", false));
         SDL_assert(SDL_PhysFS_Exists("zip/test.txt"));
 
         // Mounting the same newDir again fails, rather than silently doing nothing.
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "test.zip", "zip2") == false);
+        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "test.zip", "zip2", false) == false);
         {
             size_t size;
             const char* text = (const char*)SDL_PhysFS_LoadFile("zip/test.txt", &size);
@@ -622,6 +636,55 @@ int main(int argc, char* argv[]) {
             SDL_free((void*)text);
         }
         SDL_assert(SDL_PhysFS_Unmount("testio.zip"));
+    }
+
+    // SDL_PhysFS_MountFromMemory with freeOnUnmount hands the buffer to
+    // PhysFS, which frees it on unmount.
+    {
+        SDL_malloc_func mallocFunc;
+        SDL_calloc_func callocFunc;
+        SDL_realloc_func reallocFunc;
+        SDL_free_func freeFunc;
+        SDL_GetMemoryFunctions(&mallocFunc, &callocFunc, &reallocFunc, &freeFunc);
+        originalFree = freeFunc;
+        SDL_assert(SDL_SetMemoryFunctions(mallocFunc, callocFunc, reallocFunc, trackingFree));
+
+        size_t zipSize;
+        void* zipData = SDL_PhysFS_LoadFile("res/test.zip", &zipSize);
+        SDL_assert(zipData != NULL);
+        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "testex.zip", "zipex", true));
+        SDL_assert(SDL_PhysFS_Exists("zipex/test.txt"));
+
+        // Mounting the same newDir again fails, and leaves the buffer with the
+        // caller, so this one is freed here.
+        void* again = SDL_PhysFS_LoadFile("res/test.zip", NULL);
+        SDL_assert(again != NULL);
+        watchedPointer = again;
+        watchedFreed = false;
+        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)again, zipSize, "testex.zip", "zipex2", true) == false);
+        SDL_assert(watchedFreed == false);
+        watchedPointer = NULL;
+        SDL_free(again);
+
+        // Unmounting frees the buffer that was handed over.
+        watchedPointer = zipData;
+        watchedFreed = false;
+        SDL_assert(SDL_PhysFS_Unmount("testex.zip"));
+        SDL_assert(watchedFreed);
+
+        // Data that is not an archive fails to mount, and is not freed either.
+        char notArchive[] = "not an archive";
+        void* plain = SDL_malloc(sizeof(notArchive));
+        SDL_assert(plain != NULL);
+        SDL_memcpy(plain, notArchive, sizeof(notArchive));
+        watchedPointer = plain;
+        watchedFreed = false;
+        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)plain, sizeof(notArchive), "plain.zip", "plain", true) == false);
+        SDL_assert(watchedFreed == false);
+        watchedPointer = NULL;
+        SDL_free(plain);
+
+        SDL_assert(SDL_SetMemoryFunctions(mallocFunc, callocFunc, reallocFunc, freeFunc));
     }
 
     // SDL_PhysFS_MountFromIO closes the stream on invalid parameters too.

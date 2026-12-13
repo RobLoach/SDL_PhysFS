@@ -1,5 +1,5 @@
 /**
- * SDL_PhysFS.h v3.3.0 - PhysFS virtual file system support for SDL.
+ * SDL_PhysFS.h v4.0.0 - PhysFS virtual file system support for SDL.
  *
  * https://github.com/RobLoach/SDL_PhysFS
  *
@@ -36,8 +36,8 @@
 #endif
 #endif
 
-#define SDL_PHYSFS_MAJOR_VERSION 3
-#define SDL_PHYSFS_MINOR_VERSION 3
+#define SDL_PHYSFS_MAJOR_VERSION 4
+#define SDL_PHYSFS_MINOR_VERSION 0
 #define SDL_PHYSFS_MICRO_VERSION 0
 #define SDL_PHYSFS_VERSION SDL_VERSIONNUM(SDL_PHYSFS_MAJOR_VERSION, SDL_PHYSFS_MINOR_VERSION, SDL_PHYSFS_MICRO_VERSION)
 #define SDL_PHYSFS_VERSION_ATLEAST(X, Y, Z) (SDL_PHYSFS_VERSION >= SDL_VERSIONNUM(X, Y, Z))
@@ -51,7 +51,7 @@ SDL_PHYSFS_DEF bool SDL_PhysFS_Init(const char* argv);
 SDL_PHYSFS_DEF bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Quit(void);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
-SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint);
+SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Unmount(const char* oldDir);
 SDL_PHYSFS_DEF SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename);
@@ -393,28 +393,45 @@ bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint) {
  * Mounts the given file data as a mount point in PhysFS.
  *
  * The buffer is *not* copied. PhysFS reads directly out of fileData for as long
- * as the archive stays mounted, so the caller keeps ownership of the buffer and
- * must keep it alive until after SDL_PhysFS_Unmount(), then free it itself.
- * Freeing it any earlier leaves PhysFS reading freed memory.
+ * as the archive stays mounted, so it must stay valid until after
+ * SDL_PhysFS_Unmount().
+ *
+ * Without freeOnUnmount, the caller keeps ownership of the buffer, and frees it
+ * itself once it is unmounted. Freeing it any earlier leaves PhysFS reading
+ * freed memory.
  *
  * @code
  * size_t size;
  * void* data = SDL_PhysFS_LoadFile("assets.zip", &size);
- * SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets");
+ * SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", false);
  * // ... use the mounted files ...
  * SDL_PhysFS_Unmount("assets.zip");
  * SDL_free(data);               // Only safe once it is unmounted.
  * @endcode
  *
- * To hand the buffer's lifetime over to PhysFS instead, use
- * SDL_PhysFS_MountFromIO(), which takes ownership of the data it reads and
- * frees it on unmount.
+ * With freeOnUnmount, PhysFS takes ownership of fileData once the mount
+ * succeeds, and frees it with SDL_free() when it is unmounted, so the buffer
+ * must have come from SDL_malloc(), such as from SDL_LoadFile(). Unlike the
+ * closeio parameter of SDL_PhysFS_MountFromIO(), a failed mount never frees
+ * fileData, which stays with the caller, who can still use it another way.
+ *
+ * @code
+ * size_t size;
+ * void* data = SDL_LoadFile("assets.zip", &size);
+ * if (!SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", true)) {
+ *     SDL_free(data);           // Still ours, as the mount failed.
+ * }
+ * // ... use the mounted files ...
+ * SDL_PhysFS_Unmount("assets.zip"); // Frees data.
+ * @endcode
  *
  * @param fileData The archive data as a file buffer. Must stay valid until the
  *                 archive is unmounted.
  * @param dataSize The size of the file buffer.
  * @param newDir Filename that can represent this stream.
  * @param mountPoint The location in the tree that the archive will be mounted.
+ * @param freeOnUnmount If true, PhysFS frees fileData with SDL_free() when it
+ *                      is unmounted. Only applies when the mount succeeds.
  *
  * @return true on success, false otherwise, including when newDir is already
  *         mounted.
@@ -423,19 +440,21 @@ bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint) {
  * @see SDL_PhysFS_MountFromIO()
  * @see SDL_PhysFS_Unmount()
  */
-bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint) {
+bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount) {
     if (dataSize == 0) {
         SDL_SetError("SDL_PhysFS_MountFromMemory: Cannot mount a data size of 0");
         return false;
     }
 
-    // PhysFS silently ignores mounting a newDir that is already mounted.
+    // PhysFS silently ignores mounting a newDir that is already mounted, which
+    // would never free the buffer.
     if (newDir != NULL && PHYSFS_getMountPoint(newDir) != NULL) {
         SDL_SetError("SDL_PhysFS_MountFromMemory: '%s' is already mounted", newDir);
         return false;
     }
 
-    if (PHYSFS_mountMemory(fileData, (PHYSFS_uint64)dataSize, 0, newDir, mountPoint, 1) == 0) {
+    // PhysFS only calls the free function once the mount has succeeded.
+    if (PHYSFS_mountMemory(fileData, (PHYSFS_uint64)dataSize, freeOnUnmount ? SDL_free : NULL, newDir, mountPoint, 1) == 0) {
         SDL_PhysFS_SetError("Failed to mount internal memory");
         return false;
     }

@@ -79,7 +79,7 @@ bool SDL_PhysFS_Init(const char* argv);
 bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app);
 bool SDL_PhysFS_Quit(void);
 bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
-bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint);
+bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 bool SDL_PhysFS_Unmount(const char* oldDir);
 SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename);
@@ -128,18 +128,41 @@ MIX_Audio* audio = SDL_PhysFS_MIX_LoadAudio(mixer, "music.ogg", false);
 
 ### Mounting from memory
 
-`SDL_PhysFS_MountFromMemory()` does not copy the buffer it is given. PhysFS reads straight out of it while the archive is mounted, so keep the buffer alive until after `SDL_PhysFS_Unmount()` and free it yourself:
+`SDL_PhysFS_MountFromMemory()` does not copy the buffer it is given. PhysFS reads straight out of it while the archive is mounted, so the buffer has to stay alive until after `SDL_PhysFS_Unmount()`. With `freeOnUnmount` set to `false`, free it yourself once it is unmounted:
 
 ``` c
 size_t size;
 void* data = SDL_PhysFS_LoadFile("assets.zip", &size);
-SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets");
+SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", false);
 // ... use the mounted files ...
 SDL_PhysFS_Unmount("assets.zip");
 SDL_free(data);               // Only safe once it is unmounted.
 ```
 
-`SDL_PhysFS_MountFromIO()` works the other way around: it takes ownership of the data it reads and frees it on unmount, so there is nothing left to clean up.
+With `freeOnUnmount` set to `true`, PhysFS takes the buffer over, and frees it with `SDL_free()` on unmount. If the mount fails, the buffer is left alone, so it is still yours to use or free:
+
+``` c
+size_t size;
+void* data = SDL_LoadFile("assets.zip", &size);
+if (!SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", true)) {
+    SDL_free(data);           // Still ours, as the mount failed.
+}
+// ... use the mounted files ...
+SDL_PhysFS_Unmount("assets.zip"); // Frees data.
+```
+
+`SDL_PhysFS_MountFromIO()` always takes ownership of the data it reads and frees it on unmount, so there is nothing left to clean up.
+
+## Upgrading from 3.x
+
+`SDL_PhysFS_MountFromMemory()` takes a `freeOnUnmount` flag. Pass `false` to keep the 3.x behavior, where the buffer stays yours:
+
+``` c
+// Before
+SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets");
+// After
+SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", false);
+```
 
 ## License
 
