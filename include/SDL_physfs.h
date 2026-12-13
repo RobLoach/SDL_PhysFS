@@ -364,9 +364,9 @@ bool SDLCALL SDL_PhysFS_SetError(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) 
  * SDL_PhysFS_Mount("mod.zip", "data", false); // mod.zip wins over base.zip
  * ```
  *
- * Mounting a newdir that is already mounted does nothing, and succeeds, even if
- * it is at a different point or end of the search path. Unmount it first to
- * move it.
+ * Mounting a newdir that is already mounted fails, as it does with
+ * SDL_PhysFS_MountFromMem() and SDL_PhysFS_Mount_IO(), since that mount may
+ * not be the caller's to unmount. Unmount it first to move it.
  *
  * @param newdir Directory or archive to add to the path, in platform-dependent notation.
  * @param mountpoint Location in the interpolated tree that this archive will be "mounted", in platform-independent notation. NULL or "" is equivalent to "/".
@@ -379,6 +379,11 @@ bool SDLCALL SDL_PhysFS_SetError(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) 
  * @sa SDL_PhysFS_GetSearchPath()
  */
 bool SDLCALL SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool append) {
+    // PhysFS silently ignores mounting a newdir that is already mounted.
+    if (newdir != NULL && PHYSFS_getMountPoint(newdir) != NULL) {
+        return SDL_SetError("SDL_PhysFS_Mount: '%s' is already mounted", newdir);
+    }
+
     if (PHYSFS_mount(newdir, mountpoint, append ? 1 : 0) == 0) {
         SDL_PhysFS_SetError("Failed to mount");
         return false;

@@ -1257,9 +1257,12 @@ int main(int argc, char *argv[]) {
         // Files only one mount has still come from that mount.
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.bmp"), "resources") == 0);
 
-        // Mounting it again does nothing, rather than moving it.
-        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "elsewhere", true));
+        // Mounting it again fails, rather than silently succeeding, and leaves
+        // the existing mount where it was.
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "elsewhere", true) == false);
+        SDL_assert(SDL_strstr(SDL_GetError(), "is already mounted") != NULL);
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "res/") == 0);
+        SDL_assert(SDL_PhysFS_GetPathInfo("elsewhere", NULL) == false);
         SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.txt"), "resources") == 0);
 
