@@ -51,6 +51,7 @@ SDL_PHYSFS_DEF bool SDL_PhysFS_Init(const char* argv);
 SDL_PHYSFS_DEF bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Quit(void);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
+SDL_PHYSFS_DEF bool SDL_PhysFS_MountEx(const char* newDir, const char* mountPoint, bool appendToPath);
 SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 SDL_PHYSFS_DEF bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Unmount(const char* oldDir);
@@ -74,6 +75,9 @@ SDL_PHYSFS_DEF bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info)
 SDL_PHYSFS_DEF char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count);
 SDL_PHYSFS_DEF bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest);
 SDL_PHYSFS_DEF SDL_Storage* SDL_PhysFS_OpenStorage(void);
+SDL_PHYSFS_DEF const char* SDL_PhysFS_GetRealDir(const char* filename);
+SDL_PHYSFS_DEF const char* SDL_PhysFS_GetMountPoint(const char* dir);
+SDL_PHYSFS_DEF char** SDL_PhysFS_GetSearchPath(void);
 SDL_PHYSFS_DEF SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 
 #ifdef _INCLUDE_PHYSFS_H_
@@ -375,15 +379,50 @@ SDL_IOStatus SDL_PhysFS_IOStatus(int error) {
 /**
  * Mounts the given directory, at the given mount point.
  *
+ * It is added to the end of the search path, so files that an earlier mount
+ * already provides are still read from there.
+ *
  * @param newDir Directory or archive to add to the path, in platform-dependent notation.
  * @param mountPoint Location in the interpolated tree that this archive will be "mounted", in platform-independent notation. NULL or "" is equivalent to "/".
  *
  * @return true on success, false otherwise.
  *
+ * @see SDL_PhysFS_MountEx()
  * @see SDL_PhysFS_Unmount()
  */
 bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint) {
-    if (PHYSFS_mount(newDir, mountPoint, 1) == 0) {
+    return SDL_PhysFS_MountEx(newDir, mountPoint, true);
+}
+
+/**
+ * Mounts the given directory, at the given mount point, at either end of the
+ * search path.
+ *
+ * Files are read from the first mount in the search path that has them, so
+ * prepending a mod or patch archive layers its files over the ones that are
+ * already mounted:
+ *
+ * @code
+ * SDL_PhysFS_Mount("base.zip", "data");
+ * SDL_PhysFS_MountEx("mod.zip", "data", false); // mod.zip wins over base.zip
+ * @endcode
+ *
+ * Mounting a newDir that is already mounted does nothing, and succeeds, even if
+ * it is at a different point or end of the search path. Unmount it first to
+ * move it.
+ *
+ * @param newDir Directory or archive to add to the path, in platform-dependent notation.
+ * @param mountPoint Location in the interpolated tree that this archive will be "mounted", in platform-independent notation. NULL or "" is equivalent to "/".
+ * @param appendToPath true to add it to the end of the search path, or false to add it to the front, ahead of everything already mounted.
+ *
+ * @return true on success, false otherwise.
+ *
+ * @see SDL_PhysFS_Mount()
+ * @see SDL_PhysFS_GetRealDir()
+ * @see SDL_PhysFS_GetSearchPath()
+ */
+bool SDL_PhysFS_MountEx(const char* newDir, const char* mountPoint, bool appendToPath) {
+    if (PHYSFS_mount(newDir, mountPoint, appendToPath ? 1 : 0) == 0) {
         SDL_PhysFS_SetError("Failed to mount");
         return false;
     }
@@ -1968,6 +2007,99 @@ SDL_Storage* SDL_PhysFS_OpenStorage(void) {
     iface.remove = SDL_PhysFS_StorageRemove;
     iface.copy = SDL_PhysFS_StorageCopy;
     return SDL_OpenStorage(&iface, NULL);
+}
+
+/**
+ * Finds which mounted directory or archive a file would be read from.
+ *
+ * When more than one mount provides the same file, it is read from the one
+ * found first in the search path. This tells which one that is, such as to see
+ * whether a mod has overridden a file.
+ *
+ * @param filename The file to look for, in platform-independent notation.
+ *
+ * @return The newDir that the file was mounted from, as given to
+ *         SDL_PhysFS_Mount(), or NULL if it is not in the search path. Use
+ *         SDL_GetError() for details. The string is owned by PhysFS, and stays
+ *         valid until that directory is unmounted.
+ *
+ * @see SDL_PhysFS_MountEx()
+ * @see SDL_PhysFS_GetSearchPath()
+ */
+const char* SDL_PhysFS_GetRealDir(const char* filename) {
+    if (filename == NULL) {
+        SDL_InvalidParamError("filename");
+        return NULL;
+    }
+
+    const char* dir = PHYSFS_getRealDir(filename);
+    if (dir == NULL) {
+        // Depending on the mounts it searched, PhysFS reports a missing file as
+        // either not found or no error at all.
+        const PHYSFS_ErrorCode err = PHYSFS_getLastErrorCode();
+        if (err == PHYSFS_ERR_OK || err == PHYSFS_ERR_NOT_FOUND) {
+            SDL_SetError("SDL_PhysFS_GetRealDir: '%s' was not found in the search path", filename);
+        }
+        else {
+            SDL_SetError("SDL_PhysFS_GetRealDir: Failed to find '%s' (%s)", filename, PHYSFS_getErrorByCode(err));
+        }
+    }
+
+    return dir;
+}
+
+/**
+ * Gets where a mounted directory or archive is mounted in the tree.
+ *
+ * @param dir The newDir that was given to SDL_PhysFS_Mount().
+ *
+ * @return The mount point, which always ends with a "/", or "/" for the root.
+ *         NULL if dir is not mounted. Use SDL_GetError() for details. The
+ *         string is owned by PhysFS, and stays valid until dir is unmounted.
+ *
+ * @see SDL_PhysFS_Mount()
+ */
+const char* SDL_PhysFS_GetMountPoint(const char* dir) {
+    if (dir == NULL) {
+        SDL_InvalidParamError("dir");
+        return NULL;
+    }
+
+    const char* mountPoint = PHYSFS_getMountPoint(dir);
+    if (mountPoint == NULL) {
+        SDL_PhysFS_SetError("Failed to find mount point");
+    }
+
+    return mountPoint;
+}
+
+/**
+ * Gets every directory and archive that is mounted, in search path order.
+ *
+ * Files are read from the first entry in the list that has them.
+ *
+ * @code
+ * char** searchPath = SDL_PhysFS_GetSearchPath();
+ * for (char** dir = searchPath; *dir != NULL; dir++) {
+ *     SDL_Log("%s is mounted at %s", *dir, SDL_PhysFS_GetMountPoint(*dir));
+ * }
+ * SDL_PhysFS_FreeDirectoryFiles(searchPath);
+ * @endcode
+ *
+ * @return A NULL-terminated list of the newDir of each mount, or NULL on
+ *         failure. Use SDL_GetError() for details. Free it with
+ *         SDL_PhysFS_FreeDirectoryFiles().
+ *
+ * @see SDL_PhysFS_MountEx()
+ * @see SDL_PhysFS_FreeDirectoryFiles()
+ */
+char** SDL_PhysFS_GetSearchPath(void) {
+    char** searchPath = PHYSFS_getSearchPath();
+    if (searchPath == NULL) {
+        SDL_PhysFS_SetError("Failed to get search path");
+    }
+
+    return searchPath;
 }
 
 #ifdef __cplusplus
