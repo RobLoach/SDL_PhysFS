@@ -82,7 +82,7 @@ bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
 bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 bool SDL_PhysFS_Unmount(const char* oldDir);
-SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename);
+SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename, const char* mode); // NULL, "r", "w" or "a"
 SDL_IOStream* SDL_PhysFS_OpenIO(PHYSFS_File* handle);  // Only when physfs.h is included before SDL_PhysFS.h
 SDL_Surface* SDL_PhysFS_LoadBMP(const char* filename);
 SDL_Surface* SDL_PhysFS_LoadJPG(const char* filename);    // SDL 3.6.0+
@@ -162,6 +162,15 @@ SDL_PhysFS_Unmount("assets.zip"); // Frees data.
 SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets");
 // After
 SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", false);
+```
+
+`SDL_PhysFS_IOFromFile()` takes a mode, like `SDL_IOFromFile()`, so it can write and append as well. Pass `NULL` to read, as it did in 3.x:
+
+``` c
+// Before
+SDL_IOStream* io = SDL_PhysFS_IOFromFile("data.bin");
+// After
+SDL_IOStream* io = SDL_PhysFS_IOFromFile("data.bin", NULL);
 ```
 
 ## License
