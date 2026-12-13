@@ -268,9 +268,18 @@ int main(int argc, char* argv[]) {
     // SDL_Init
     SDL_assert(SDL_Init(0));
 
-    // SDL_PhysFS_Init / SDL_PhysFS_Quit cycle
-    SDL_assert(SDL_PhysFS_Init(argv[0]));
-    SDL_assert(SDL_PhysFS_Quit());
+    // SDL_PhysFS_Init / SDL_PhysFS_Quit cycle, with a storage that is only
+    // ready while PhysFS is initialized.
+    {
+        SDL_Storage* storage = SDL_PhysFS_OpenStorage();
+        SDL_assert(storage != NULL);
+        SDL_assert(SDL_StorageReady(storage) == false);
+        SDL_assert(SDL_PhysFS_Init(argv[0]));
+        SDL_assert(SDL_StorageReady(storage));
+        SDL_assert(SDL_PhysFS_Quit());
+        SDL_assert(SDL_StorageReady(storage) == false);
+        SDL_assert(SDL_CloseStorage(storage));
+    }
 
     // SDL_PhysFS_InitEx keeps SDL's own error when the pref path fails,
     // rather than appending an unrelated PhysFS error to it.
@@ -1129,6 +1138,79 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_RemovePath("extract"));
         SDL_free(dest);
         SDL_free(big);
+    }
+
+    // SDL_PhysFS_OpenStorage
+    {
+        SDL_Storage* storage = SDL_PhysFS_OpenStorage();
+        SDL_assert(storage != NULL);
+        SDL_assert(SDL_StorageReady(storage));
+
+        // Reading goes through the search path.
+        Uint64 size = 0;
+        SDL_assert(SDL_GetStorageFileSize(storage, "res/test.txt", &size));
+        SDL_assert(size == 13);
+        char text[13];
+        SDL_assert(SDL_ReadStorageFile(storage, "res/test.txt", text, sizeof(text)));
+        SDL_assert(memcmp(text, "Hello, World!", 13) == 0);
+
+        // The length has to match the file exactly.
+        SDL_assert(SDL_ReadStorageFile(storage, "res/test.txt", text, 5) == false);
+        SDL_assert(SDL_ReadStorageFile(storage, "res/notfound.txt", text, 5) == false);
+
+        // Archives are read the same way.
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "storagezip"));
+        SDL_assert(SDL_GetStorageFileSize(storage, "storagezip/test.txt", &size));
+        SDL_assert(size == 13);
+        SDL_assert(SDL_ReadStorageFile(storage, "storagezip/test.txt", text, sizeof(text)));
+        SDL_assert(memcmp(text, "Hello, World!", 13) == 0);
+        SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
+
+        // Path information.
+        SDL_PathInfo info;
+        SDL_assert(SDL_GetStoragePathInfo(storage, "res", &info));
+        SDL_assert(info.type == SDL_PATHTYPE_DIRECTORY);
+        SDL_assert(SDL_GetStoragePathInfo(storage, "res/notfound.txt", &info) == false);
+
+        // Enumerating and globbing.
+        int count = 0;
+        SDL_assert(SDL_EnumerateStorageDirectory(storage, "res", enumerateCounter, &count));
+        SDL_assert(count >= 4);
+        char** files = SDL_GlobStorageDirectory(storage, "res", "*.zip", 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 1);
+        SDL_assert(SDL_strcmp(files[0], "test.zip") == 0);
+        SDL_free(files);
+
+        // Writing goes to the write directory, which is mounted at pref.
+        SDL_assert(SDL_CreateStorageDirectory(storage, "storage"));
+        SDL_assert(SDL_WriteStorageFile(storage, "storage/file.txt", "storage", 7));
+        SDL_assert(SDL_GetStorageFileSize(storage, "pref/storage/file.txt", &size));
+        SDL_assert(size == 7);
+
+        // An empty write succeeds, and leaves an empty file.
+        SDL_assert(SDL_WriteStorageFile(storage, "storage/empty.txt", NULL, 0));
+        SDL_assert(SDL_GetStorageFileSize(storage, "pref/storage/empty.txt", &size));
+        SDL_assert(size == 0);
+
+        // Copying reads from the search path, and writes to the write directory.
+        SDL_assert(SDL_CopyStorageFile(storage, "res/test.txt", "storage/copy.txt"));
+        SDL_assert(SDL_ReadStorageFile(storage, "pref/storage/copy.txt", text, sizeof(text)));
+        SDL_assert(memcmp(text, "Hello, World!", 13) == 0);
+        SDL_assert(SDL_CopyStorageFile(storage, "res/notfound.txt", "storage/missing.txt") == false);
+
+        // PhysFS cannot rename paths or report free space.
+        SDL_assert(SDL_RenameStoragePath(storage, "storage/copy.txt", "storage/renamed.txt") == false);
+        SDL_assert(SDL_GetStorageSpaceRemaining(storage) == 0);
+
+        // Removing goes to the write directory too.
+        SDL_assert(SDL_RemoveStoragePath(storage, "storage/copy.txt"));
+        SDL_assert(SDL_RemoveStoragePath(storage, "storage/empty.txt"));
+        SDL_assert(SDL_RemoveStoragePath(storage, "storage/file.txt"));
+        SDL_assert(SDL_RemoveStoragePath(storage, "storage"));
+        SDL_assert(SDL_GetStoragePathInfo(storage, "pref/storage", NULL) == false);
+
+        SDL_assert(SDL_CloseStorage(storage));
     }
 
     // SDL_PhysFS_IOStatus
