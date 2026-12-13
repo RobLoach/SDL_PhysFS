@@ -3,4 +3,4 @@
  * the header stays valid C++ and that extern "C" covers every definition.
  */
 #define SDL_PHYSFS_IMPLEMENTATION
-#include "SDL_PhysFS.h"
+#include "SDL_physfs.h"

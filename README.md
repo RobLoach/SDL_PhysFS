@@ -2,6 +2,8 @@
 
 [PhysicsFS](https://github.com/icculus/physfs) is a portable flexible file I/O abstraction library. `SDL_PhysFS` builds upon [PhysFS's physfsrwops.h](https://github.com/icculus/physfs/blob/main/extras/physfsrwops.h) to ease the integration between SDL and PhysFS to load assets from *.zip* files.
 
+Its API follows SDL3's own naming, so `SDL_PhysFS_LoadFile()` works like `SDL_LoadFile()`, `SDL_PhysFS_IOFromFile()` like `SDL_IOFromFile()`, and so on, with files read through PhysFS instead.
+
 ## Dependencies
 
 - [SDL](https://github.com/libsdl-org/SDL) 3.x
@@ -14,17 +16,17 @@
 #include <SDL3/SDL.h>
 
 #define SDL_PHYSFS_IMPLEMENTATION
-#include "SDL_PhysFS.h"
+#include "SDL_physfs.h"
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
     // Initialize PhysFS
     SDL_PhysFS_Init(argv[0]);
 
     // Mount
-    SDL_PhysFS_Mount("assets.zip", "assets");
+    SDL_PhysFS_Mount("assets.zip", "assets", true);
 
     // Load a surface from assets.zip
-    SDL_Surface* dog = SDL_PhysFS_LoadBMP("assets/dog.bmp");
+    SDL_Surface *dog = SDL_PhysFS_LoadBMP("assets/dog.bmp");
 
     // Clean up
     SDL_DestroySurface(dog);
@@ -63,7 +65,7 @@ target_link_libraries(my_game PRIVATE SDL_PhysFS::SDL_PhysFS SDL3::SDL3 PhysFS::
 
 ## Configuration
 
-Define these before including `SDL_PhysFS.h`:
+Define these before including `SDL_physfs.h`:
 
 | Macro | Description |
 | --- | --- |
@@ -75,72 +77,80 @@ Define these before including `SDL_PhysFS.h`:
 ### API
 
 ``` c
-bool SDL_PhysFS_Init(const char* argv);
-bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app);
-bool SDL_PhysFS_Quit(void);
-bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
-bool SDL_PhysFS_MountEx(const char* newDir, const char* mountPoint, bool appendToPath);
-bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
-bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
-bool SDL_PhysFS_Unmount(const char* oldDir);
-SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename, const char* mode); // NULL, "r", "w" or "a"
-SDL_IOStream* SDL_PhysFS_OpenIO(PHYSFS_File* handle);  // Only when physfs.h is included before SDL_PhysFS.h
-SDL_Surface* SDL_PhysFS_LoadBMP(const char* filename);
-SDL_Surface* SDL_PhysFS_LoadJPG(const char* filename);    // SDL 3.6.0+
-SDL_Surface* SDL_PhysFS_LoadPNG(const char* filename);    // SDL 3.4.0+
-SDL_Surface* SDL_PhysFS_LoadSurface(const char* filename); // SDL 3.4.0+
-bool SDL_PhysFS_LoadWAV(const char* filename, SDL_AudioSpec* spec, Uint8** audio_buf, Uint32* audio_len);
-void* SDL_PhysFS_LoadFile(const char* filename, size_t* datasize); // Free with SDL_free()
-size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size);
-bool SDL_PhysFS_SetWriteDir(const char* path);
-const char* SDL_PhysFS_GetWriteDir(void);
-bool SDL_PhysFS_CreateDirectory(const char* path);
-bool SDL_PhysFS_RemovePath(const char* path);
-char** SDL_PhysFS_LoadDirectoryFiles(const char* directory);
-bool SDL_PhysFS_EnumerateDirectory(const char* path, SDL_EnumerateDirectoryCallback callback, void* userdata);
-void SDL_PhysFS_FreeDirectoryFiles(char** files);
-bool SDL_PhysFS_Exists(const char* file);
-bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
-char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count); // Free with SDL_free()
-bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest);
-SDL_Storage* SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
-const char* SDL_PhysFS_GetRealDir(const char* filename);
-const char* SDL_PhysFS_GetMountPoint(const char* dir);
-char** SDL_PhysFS_GetSearchPath(void); // Free with SDL_PhysFS_FreeDirectoryFiles()
-SDL_IOStatus SDL_PhysFS_IOStatus(int error);
-bool SDL_PhysFS_SetError(const char* fmt, ...); // Appends the PhysFS error, returns false
+// Initialization
 int SDL_PhysFS_GetVersion(void);
+bool SDL_PhysFS_Init(const char *argv0);
+bool SDL_PhysFS_Quit(void);
+bool SDL_PhysFS_SetError(const char *fmt, ...); // Appends the PhysFS error, returns false
+
+// Mounting
+bool SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool append);
+bool SDL_PhysFS_MountFromMem(const void *mem, size_t size, const char *newdir, const char *mountpoint, bool free_on_unmount);
+bool SDL_PhysFS_Mount_IO(SDL_IOStream *src, const char *newdir, const char *mountpoint, bool closeio);
+bool SDL_PhysFS_MountPrefPath(const char *org, const char *app, const char *mountpoint);
+bool SDL_PhysFS_Unmount(const char *olddir);
+const char *SDL_PhysFS_GetMountPoint(const char *dir);
+const char *SDL_PhysFS_GetRealDirectory(const char *file);
+char **SDL_PhysFS_GetSearchPath(int *count); // Free with SDL_free()
+
+// Reading and writing
+SDL_IOStream *SDL_PhysFS_IOFromFile(const char *file, const char *mode); // NULL, "r", "w" or "a"
+SDL_IOStream *SDL_PhysFS_IOFromHandle(PHYSFS_File *handle); // Only when physfs.h is included first
+void *SDL_PhysFS_LoadFile(const char *file, size_t *datasize); // Free with SDL_free()
+bool SDL_PhysFS_SaveFile(const char *file, const void *data, size_t datasize);
+SDL_Surface *SDL_PhysFS_LoadBMP(const char *file);
+SDL_Surface *SDL_PhysFS_LoadJPG(const char *file);     // SDL 3.6.0+
+SDL_Surface *SDL_PhysFS_LoadPNG(const char *file);     // SDL 3.4.0+
+SDL_Surface *SDL_PhysFS_LoadSurface(const char *file); // SDL 3.4.0+
+bool SDL_PhysFS_LoadWAV(const char *path, SDL_AudioSpec *spec, Uint8 **audio_buf, Uint32 *audio_len);
+
+// File system
+bool SDL_PhysFS_SetWriteDirectory(const char *path);
+const char *SDL_PhysFS_GetWriteDirectory(void);
+bool SDL_PhysFS_CreateDirectory(const char *path);
+bool SDL_PhysFS_RemovePath(const char *path);
+bool SDL_PhysFS_GetPathInfo(const char *path, SDL_PathInfo *info);
+bool SDL_PhysFS_EnumerateDirectory(const char *path, SDL_EnumerateDirectoryCallback callback, void *userdata);
+char **SDL_PhysFS_GlobDirectory(const char *path, const char *pattern, SDL_GlobFlags flags, int *count); // Free with SDL_free()
+bool SDL_PhysFS_ExtractDirectory(const char *path, const char *dest);
+SDL_Storage *SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
 
 // Optional Integrations
-SDL_Surface* SDL_PhysFS_LoadSVG(const char* filename);     // SDL 3.6.0+
-int SDL_PhysFS_AddGamepadMappings(const char* filename);
-SDL_Surface* SDL_PhysFS_IMG_Load(const char* filename);    // SDL3_image
-MIX_Audio* SDL_PhysFS_MIX_LoadAudio(MIX_Mixer* mixer, const char* filename, bool predecode); // SDL3_mixer
-TTF_Font* SDL_PhysFS_TTF_OpenFont(const char* filename, float ptsize); // SDL3_ttf
-SDL_Surface* SDL_PhysFS_STBIMG_Load(const char* filename); // SDL_stbimage.h
+SDL_Surface *SDL_PhysFS_LoadSVG(const char *file);     // SDL 3.6.0+
+int SDL_PhysFS_AddGamepadMappingsFromFile(const char *file);
+SDL_Surface *SDL_PhysFS_IMG_Load(const char *file);    // SDL3_image
+MIX_Audio *SDL_PhysFS_MIX_LoadAudio(MIX_Mixer *mixer, const char *file, bool predecode); // SDL3_mixer
+TTF_Font *SDL_PhysFS_TTF_OpenFont(const char *file, float ptsize); // SDL3_ttf
+SDL_Surface *SDL_PhysFS_STBIMG_Load(const char *file); // SDL_stbimage.h
 ```
+
+To check whether a path exists, call `SDL_PhysFS_GetPathInfo(path, NULL)`, as with `SDL_GetPathInfo()`.
 
 ### Optional Integrations
 
 The integration macros only expand when used, so include the matching header (`SDL3_image/SDL_image.h`, `SDL3_mixer/SDL_mixer.h`, `SDL3_ttf/SDL_ttf.h`, or `SDL_stbimage.h`) before calling them.
 
-`SDL_PhysFS_MIX_LoadAudio()` follows SDL3_mixer's `MIX_LoadAudio_IO()`, so it now takes a `MIX_Mixer*` and a `predecode` flag, and returns a `MIX_Audio*` instead of a `Mix_Music*`. Update existing calls like so:
+### Saving files
+
+`SDL_PhysFS_MountPrefPath()` mounts SDL's preferences directory and makes it the write directory, so an app can save files and read them back:
 
 ``` c
-// Before
-Mix_Music* music = SDL_PhysFS_MIX_LoadAudio("music.ogg");
-// After
-MIX_Audio* audio = SDL_PhysFS_MIX_LoadAudio(mixer, "music.ogg", false);
+SDL_PhysFS_Init(argv[0]);
+SDL_PhysFS_MountPrefPath("My Company", "My Game", "pref");
+SDL_PhysFS_SaveFile("save.dat", data, size);         // Written to the pref path...
+void *save = SDL_PhysFS_LoadFile("pref/save.dat", &size); // ...and read back from it.
 ```
+
+Writes are relative to the write directory, while reads go through the search path, which is why the file is read back through the `pref` mount point.
 
 ### SDL_Storage
 
 `SDL_PhysFS_OpenStorage()` opens PhysFS as an [`SDL_Storage`](https://wiki.libsdl.org/SDL3/CategoryStorage), so code written against SDL's storage API can read from anything mounted in PhysFS, archives included:
 
 ``` c
-SDL_PhysFS_Mount("assets.zip", "assets");
-SDL_Storage* storage = SDL_PhysFS_OpenStorage();
-char** levels = SDL_GlobStorageDirectory(storage, "assets/levels", "*.dat", 0, NULL);
+SDL_PhysFS_Mount("assets.zip", "assets", true);
+SDL_Storage *storage = SDL_PhysFS_OpenStorage();
+char **levels = SDL_GlobStorageDirectory(storage, "assets/levels", "*.dat", 0, NULL);
 // ...
 SDL_free(levels);
 SDL_CloseStorage(storage);
@@ -150,60 +160,63 @@ Reads go through the search path, and writes go to the write directory, as they 
 
 ### Layering mounts
 
-Files are read from the first mount in the search path that has them. `SDL_PhysFS_Mount()` adds to the end of the search path, while `SDL_PhysFS_MountEx()` can add to the front instead, which layers a mod or patch over what is already mounted. `SDL_PhysFS_GetRealDir()` tells which mount a file comes from:
+Files are read from the first mount in the search path that has them. Mounting with `append` set to `false` adds to the front of the search path instead of the end, which layers a mod or patch over what is already mounted. `SDL_PhysFS_GetRealDirectory()` tells which mount a file comes from:
 
 ``` c
-SDL_PhysFS_Mount("base.zip", "data");
-SDL_PhysFS_MountEx("mod.zip", "data", false);
-SDL_Log("%s", SDL_PhysFS_GetRealDir("data/player.png")); // "mod.zip", if it has one
+SDL_PhysFS_Mount("base.zip", "data", true);
+SDL_PhysFS_Mount("mod.zip", "data", false);
+SDL_Log("%s", SDL_PhysFS_GetRealDirectory("data/player.png")); // "mod.zip", if it has one
 ```
 
 ### Mounting from memory
 
-`SDL_PhysFS_MountFromMemory()` does not copy the buffer it is given. PhysFS reads straight out of it while the archive is mounted, so the buffer has to stay alive until after `SDL_PhysFS_Unmount()`. With `freeOnUnmount` set to `false`, free it yourself once it is unmounted:
+`SDL_PhysFS_MountFromMem()` does not copy the buffer it is given. PhysFS reads straight out of it while the archive is mounted, so the buffer has to stay alive until after `SDL_PhysFS_Unmount()`. With `free_on_unmount` set to `false`, free it yourself once it is unmounted:
 
 ``` c
 size_t size;
-void* data = SDL_PhysFS_LoadFile("assets.zip", &size);
-SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", false);
+void *data = SDL_PhysFS_LoadFile("assets.zip", &size);
+SDL_PhysFS_MountFromMem(data, size, "assets.zip", "assets", false);
 // ... use the mounted files ...
 SDL_PhysFS_Unmount("assets.zip");
 SDL_free(data);               // Only safe once it is unmounted.
 ```
 
-With `freeOnUnmount` set to `true`, PhysFS takes the buffer over, and frees it with `SDL_free()` on unmount. If the mount fails, the buffer is left alone, so it is still yours to use or free:
+With `free_on_unmount` set to `true`, PhysFS takes the buffer over, and frees it with `SDL_free()` on unmount. If the mount fails, the buffer is left alone, so it is still yours to use or free:
 
 ``` c
 size_t size;
-void* data = SDL_LoadFile("assets.zip", &size);
-if (!SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", true)) {
+void *data = SDL_LoadFile("assets.zip", &size);
+if (!SDL_PhysFS_MountFromMem(data, size, "assets.zip", "assets", true)) {
     SDL_free(data);           // Still ours, as the mount failed.
 }
 // ... use the mounted files ...
 SDL_PhysFS_Unmount("assets.zip"); // Frees data.
 ```
 
-`SDL_PhysFS_MountFromIO()` always takes ownership of the data it reads and frees it on unmount, so there is nothing left to clean up.
+`SDL_PhysFS_Mount_IO()` always takes ownership of the data it reads and frees it on unmount, so there is nothing left to clean up.
 
 ## Upgrading from 3.x
 
-`SDL_PhysFS_MountFromMemory()` takes a `freeOnUnmount` flag. Pass `false` to keep the 3.x behavior, where the buffer stays yours:
+4.0 renames the API to follow SDL3's naming. The header is now `SDL_physfs.h`, lowercase like `SDL_image.h` and `SDL_ttf.h`.
 
-``` c
-// Before
-SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets");
-// After
-SDL_PhysFS_MountFromMemory(data, size, "assets.zip", "assets", false);
-```
+| 3.x | 4.0 |
+| --- | --- |
+| `#include "SDL_PhysFS.h"` | `#include "SDL_physfs.h"` |
+| `SDL_PhysFS_InitEx(argv[0], org, app)` | `SDL_PhysFS_Init(argv[0])`, then `SDL_PhysFS_MountPrefPath(org, app, "pref")` |
+| `SDL_PhysFS_Mount(newdir, mountpoint)` | `SDL_PhysFS_Mount(newdir, mountpoint, true)` |
+| `SDL_PhysFS_MountFromMemory(data, size, newdir, mountpoint)` | `SDL_PhysFS_MountFromMem(data, size, newdir, mountpoint, false)` |
+| `SDL_PhysFS_MountFromIO(src, newdir, mountpoint, closeio)` | `SDL_PhysFS_Mount_IO(src, newdir, mountpoint, closeio)` |
+| `SDL_PhysFS_IOFromFile(file)` | `SDL_PhysFS_IOFromFile(file, NULL)` |
+| `SDL_PhysFS_OpenIO(handle)` | `SDL_PhysFS_IOFromHandle(handle)` |
+| `SDL_PhysFS_WriteFile(file, data, size)`, returning the size written | `SDL_PhysFS_SaveFile(file, data, size)`, returning `bool` |
+| `SDL_PhysFS_SetWriteDir(path)` / `SDL_PhysFS_GetWriteDir()` | `SDL_PhysFS_SetWriteDirectory(path)` / `SDL_PhysFS_GetWriteDirectory()` |
+| `SDL_PhysFS_LoadDirectoryFiles(dir)` / `SDL_PhysFS_FreeDirectoryFiles(files)` | `SDL_PhysFS_GlobDirectory(dir, "*", 0, &count)` / `SDL_free(files)` |
+| `SDL_PhysFS_Exists(path)` | `SDL_PhysFS_GetPathInfo(path, NULL)` |
+| `SDL_PhysFS_AddGamepadMappings(file)` | `SDL_PhysFS_AddGamepadMappingsFromFile(file)` |
+| `SDL_PhysFS_IOStatus(error)` | Removed, as it is only used internally |
+| `SDL_PhysFS_MIX_LoadAudio(file)`, returning `Mix_Music*` | `SDL_PhysFS_MIX_LoadAudio(mixer, file, predecode)`, returning `MIX_Audio*`, as `MIX_LoadAudio_IO()` does |
 
-`SDL_PhysFS_IOFromFile()` takes a mode, like `SDL_IOFromFile()`, so it can write and append as well. Pass `NULL` to read, as it did in 3.x:
-
-``` c
-// Before
-SDL_IOStream* io = SDL_PhysFS_IOFromFile("data.bin");
-// After
-SDL_IOStream* io = SDL_PhysFS_IOFromFile("data.bin", NULL);
-```
+`SDL_PhysFS_SaveFile()` returns `true` for an empty file, where `SDL_PhysFS_WriteFile()` returned 0 for both an empty file and a failure.
 
 ## License
 
