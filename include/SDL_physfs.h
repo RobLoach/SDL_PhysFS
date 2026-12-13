@@ -58,6 +58,8 @@ SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Unmount(const char *olddir);
 SDL_PHYSFS_DEF const char * SDLCALL SDL_PhysFS_GetMountPoint(const char *dir);
 SDL_PHYSFS_DEF const char * SDLCALL SDL_PhysFS_GetRealDirectory(const char *file);
 SDL_PHYSFS_DEF char ** SDLCALL SDL_PhysFS_GetSearchPath(int *count);
+SDL_PHYSFS_DEF char ** SDLCALL SDL_PhysFS_GetArchiveTypes(int *count);
+SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_IsArchive(const char *file);
 SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromFile(const char *file, const char *mode);
 SDL_PHYSFS_DEF SDL_Surface * SDLCALL SDL_PhysFS_LoadBMP(const char *file);
 SDL_PHYSFS_DEF SDL_Surface * SDLCALL SDL_PhysFS_LoadJPG(const char *file);
@@ -2029,6 +2031,128 @@ char ** SDLCALL SDL_PhysFS_GetSearchPath(int *count) {
     }
 
     return result;
+}
+
+/**
+ * Gets the archive types PhysFS can mount, by file extension.
+ *
+ * Which ones are available depends on how PhysFS was built, so this is the way
+ * to find out, such as to build a file picker's filter. The extensions are
+ * lowercase, without a leading ".", like "zip" and "7z".
+ *
+ * ```c
+ * int count;
+ * char **types = SDL_PhysFS_GetArchiveTypes(&count);
+ * for (int i = 0; i < count; i++) {
+ *     SDL_Log("Can mount .%s files", types[i]);
+ * }
+ * SDL_free(types);
+ * ```
+ *
+ * @param count On return, the number of entries in the returned array. Can be NULL.
+ *
+ * @returns A NULL-terminated array of extensions, or NULL on failure, such as
+ *          when PhysFS is not initialized. Use SDL_GetError() for details.
+ *          This is a single allocation that should be freed with SDL_free()
+ *          when it is no longer needed.
+ *
+ * @sa SDL_PhysFS_IsArchive()
+ */
+char ** SDLCALL SDL_PhysFS_GetArchiveTypes(int *count) {
+    if (count != NULL) {
+        *count = 0;
+    }
+
+    const PHYSFS_ArchiveInfo **types = PHYSFS_supportedArchiveTypes();
+    if (types == NULL) {
+        SDL_PhysFS_SetError("Failed to get archive types");
+        return NULL;
+    }
+
+    // Copy them into one SDL allocation, as SDL_GlobDirectory() returns: the
+    // array of pointers first, followed by the strings they point at.
+    int entries = 0;
+    size_t length = 0;
+    for (const PHYSFS_ArchiveInfo **type = types; *type != NULL; type++) {
+        length += SDL_strlen((*type)->extension) + 1;
+        entries++;
+    }
+
+    char **result = (char **)SDL_malloc(((size_t)entries + 1) * sizeof(char *) + length);
+    if (result == NULL) {
+        return NULL;
+    }
+
+    char *strings = (char *)(result + entries + 1);
+    for (int i = 0; i < entries; i++) {
+        const size_t size = SDL_strlen(types[i]->extension) + 1;
+        SDL_memcpy(strings, types[i]->extension, size);
+        SDL_strlwr(strings);
+        result[i] = strings;
+        strings += size;
+    }
+    result[entries] = NULL;
+
+    if (count != NULL) {
+        *count = entries;
+    }
+
+    return result;
+}
+
+/**
+ * Checks whether a file is an archive type that PhysFS can mount, going by its
+ * extension.
+ *
+ * The extension is compared without regard to case, so "Game.ZIP" counts as
+ * a zip file. Only the name is checked; the file is not opened.
+ *
+ * ```c
+ * if (SDL_PhysFS_IsArchive(path)) {
+ *     SDL_PhysFS_Mount(path, "game", true);
+ * }
+ * ```
+ *
+ * @param file The file name or path to check, in any notation.
+ *
+ * @returns true if PhysFS can mount files with its extension, false otherwise,
+ *          including when PhysFS is not initialized. Use SDL_GetError() for
+ *          details.
+ *
+ * @sa SDL_PhysFS_GetArchiveTypes()
+ * @sa SDL_PhysFS_Mount()
+ */
+bool SDLCALL SDL_PhysFS_IsArchive(const char *file) {
+    if (file == NULL) {
+        return SDL_InvalidParamError("file");
+    }
+
+    // The extension is whatever follows the last "." of the file name itself,
+    // rather than of a directory it is in.
+    const char *name = file;
+    for (const char *c = file; *c != '\0'; c++) {
+        if (*c == '/' || *c == '\\') {
+            name = c + 1;
+        }
+    }
+    const char *dot = SDL_strrchr(name, '.');
+    if (dot == NULL || dot[1] == '\0') {
+        return false;
+    }
+
+    const PHYSFS_ArchiveInfo **types = PHYSFS_supportedArchiveTypes();
+    if (types == NULL) {
+        SDL_PhysFS_SetError("Failed to get archive types");
+        return false;
+    }
+
+    for (const PHYSFS_ArchiveInfo **type = types; *type != NULL; type++) {
+        if (SDL_strcasecmp(dot + 1, (*type)->extension) == 0) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 #ifdef __cplusplus

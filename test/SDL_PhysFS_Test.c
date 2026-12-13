@@ -288,6 +288,12 @@ int main(int argc, char *argv[]) {
         SDL_assert(SDL_PhysFS_Quit());
         SDL_assert(SDL_PhysFS_WasInit() == 0);
 
+        // Archive types are only known once PhysFS is initialized.
+        SDL_ClearError();
+        SDL_assert(SDL_PhysFS_GetArchiveTypes(NULL) == NULL);
+        SDL_assert(SDL_GetError()[0] != '\0');
+        SDL_assert(SDL_PhysFS_IsArchive("test.zip") == false);
+
         SDL_assert(SDL_PhysFS_Init(argv[0]));
         SDL_assert(SDL_PhysFS_Init(argv[0]));
         SDL_assert(SDL_PhysFS_WasInit() == 2);
@@ -1316,6 +1322,54 @@ int main(int argc, char *argv[]) {
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to find mount point") != NULL);
         SDL_assert(SDL_PhysFS_GetRealDirectory(NULL) == NULL);
         SDL_assert(SDL_PhysFS_GetMountPoint(NULL) == NULL);
+    }
+
+    // SDL_PhysFS_GetArchiveTypes and SDL_PhysFS_IsArchive
+    {
+        int count = -1;
+        char **types = SDL_PhysFS_GetArchiveTypes(&count);
+        SDL_assert(types != NULL);
+        SDL_assert(count > 0);
+        SDL_assert(types[count] == NULL);
+
+        // Extensions are lowercase, without a leading ".".
+        SDL_assert(listContains(types, "zip"));
+        for (int i = 0; i < count; i++) {
+            SDL_assert(types[i][0] != '.');
+            for (const char *c = types[i]; *c != '\0'; c++) {
+                SDL_assert(*c == SDL_tolower((unsigned char)*c));
+            }
+        }
+        SDL_free(types);
+
+        // count may be NULL.
+        types = SDL_PhysFS_GetArchiveTypes(NULL);
+        SDL_assert(types != NULL);
+        SDL_free(types);
+
+        // Only the file's own extension counts, regardless of case.
+        SDL_assert(SDL_PhysFS_IsArchive("test.zip"));
+        SDL_assert(SDL_PhysFS_IsArchive("Game.ZIP"));
+        SDL_assert(SDL_PhysFS_IsArchive("resources/test.zip"));
+        SDL_assert(SDL_PhysFS_IsArchive("C:\\games\\game.Zip"));
+        SDL_assert(SDL_PhysFS_IsArchive("test.txt") == false);
+        SDL_assert(SDL_PhysFS_IsArchive("zip") == false);
+        SDL_assert(SDL_PhysFS_IsArchive("test.zip.txt") == false);
+        SDL_assert(SDL_PhysFS_IsArchive("archive.zip/readme") == false);
+        SDL_assert(SDL_PhysFS_IsArchive("test.") == false);
+        SDL_assert(SDL_PhysFS_IsArchive("") == false);
+        SDL_assert(SDL_PhysFS_IsArchive(NULL) == false);
+
+        // Every reported type is one IsArchive() accepts.
+        types = SDL_PhysFS_GetArchiveTypes(&count);
+        SDL_assert(types != NULL);
+        for (int i = 0; i < count; i++) {
+            char *name = NULL;
+            SDL_assert(SDL_asprintf(&name, "file.%s", types[i]) > 0);
+            SDL_assert(SDL_PhysFS_IsArchive(name));
+            SDL_free(name);
+        }
+        SDL_free(types);
     }
 
     // SDL_PhysFS_IOStatus
