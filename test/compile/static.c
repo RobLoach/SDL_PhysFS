@@ -4,9 +4,9 @@
  */
 #define SDL_PHYSFS_STATIC
 #define SDL_PHYSFS_IMPLEMENTATION
-#include "SDL_PhysFS.h"
+#include "SDL_physfs.h"
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
     (void)argc;
 
     if (SDL_PhysFS_GetVersion() < SDL_VERSIONNUM(3, 0, 0)) {

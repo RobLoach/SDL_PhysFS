@@ -2,12 +2,12 @@
  * Includes the header without SDL_PHYSFS_IMPLEMENTATION, so every function it
  * calls has to resolve against the copy compiled into implementation.c.
  *
- * physfs.h is included first so that SDL_PhysFS_OpenIO() is declared too.
+ * physfs.h is included first so that SDL_PhysFS_IOFromHandle() is declared too.
  */
 #include "physfs.h"
-#include "SDL_PhysFS.h"
+#include "SDL_physfs.h"
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
     (void)argc;
 
     if (SDL_PhysFS_GetVersion() < SDL_VERSIONNUM(3, 0, 0)) {
@@ -18,11 +18,11 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    if (SDL_PhysFS_Exists("nothing-is-mounted-here.txt")) {
+    if (SDL_PhysFS_GetPathInfo("nothing-is-mounted-here.txt", NULL)) {
         return 1;
     }
 
-    if (SDL_PhysFS_GetWriteDir() != NULL) {
+    if (SDL_PhysFS_GetWriteDirectory() != NULL) {
         return 1;
     }
 

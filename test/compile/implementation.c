@@ -6,4 +6,4 @@
  * internal linkage by accident.
  */
 #define SDL_PHYSFS_IMPLEMENTATION
-#include "SDL_PhysFS.h"
+#include "SDL_physfs.h"

@@ -30,7 +30,7 @@ if (SDL_PHYSFS_INSTALL)
     include(CMakePackageConfigHelpers)
     set(SDL_PHYSFS_CMAKE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/SDL_PhysFS")
     install(TARGETS SDL_PhysFS EXPORT SDL_PhysFSTargets)
-    install(FILES include/SDL_PhysFS.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(FILES include/SDL_physfs.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
     install(EXPORT SDL_PhysFSTargets
         FILE SDL_PhysFSTargets.cmake
         NAMESPACE SDL_PhysFS::

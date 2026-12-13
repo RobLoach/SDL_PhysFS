@@ -2,57 +2,57 @@
 #include <string.h>
 
 #define SDL_PHYSFS_IMPLEMENTATION
-#include "SDL_PhysFS.h"
+#include "SDL_physfs.h"
 
-static SDL_EnumerationResult SDLCALL enumerateCounter(void* userdata, const char* dirname, const char* fname) {
+static SDL_EnumerationResult SDLCALL enumerateCounter(void *userdata, const char *dirname, const char *fname) {
     (void)dirname;
     (void)fname;
-    (*(int*)userdata)++;
+    (*(int *)userdata)++;
     return SDL_ENUM_CONTINUE;
 }
 
 // Checks that dirname ends in a slash, and that dirname + fname opens.
-static SDL_EnumerationResult SDLCALL enumerateOpen(void* userdata, const char* dirname, const char* fname) {
+static SDL_EnumerationResult SDLCALL enumerateOpen(void *userdata, const char *dirname, const char *fname) {
     const size_t length = SDL_strlen(dirname);
     SDL_assert(length > 0 && dirname[length - 1] == '/');
 
-    char* full = NULL;
+    char *full = NULL;
     SDL_assert(SDL_asprintf(&full, "%s%s", dirname, fname) > 0);
-    SDL_IOStream* io = SDL_PhysFS_IOFromFile(full, NULL);
+    SDL_IOStream *io = SDL_PhysFS_IOFromFile(full, NULL);
     SDL_assert(io != NULL);
     SDL_CloseIO(io);
     SDL_free(full);
 
-    (*(int*)userdata)++;
+    (*(int *)userdata)++;
     return SDL_ENUM_CONTINUE;
 }
 
 // Checks that enumerating the root gives an empty dirname.
-static SDL_EnumerationResult SDLCALL enumerateRoot(void* userdata, const char* dirname, const char* fname) {
+static SDL_EnumerationResult SDLCALL enumerateRoot(void *userdata, const char *dirname, const char *fname) {
     (void)fname;
     SDL_assert(SDL_strcmp(dirname, "") == 0);
-    (*(int*)userdata)++;
+    (*(int *)userdata)++;
     return SDL_ENUM_CONTINUE;
 }
 
-static SDL_EnumerationResult SDLCALL enumerateStop(void* userdata, const char* dirname, const char* fname) {
+static SDL_EnumerationResult SDLCALL enumerateStop(void *userdata, const char *dirname, const char *fname) {
     (void)dirname;
     (void)fname;
-    (*(int*)userdata)++;
+    (*(int *)userdata)++;
     return SDL_ENUM_SUCCESS;
 }
 
-static SDL_EnumerationResult SDLCALL enumerateFail(void* userdata, const char* dirname, const char* fname) {
+static SDL_EnumerationResult SDLCALL enumerateFail(void *userdata, const char *dirname, const char *fname) {
     (void)dirname;
     (void)fname;
-    (*(int*)userdata)++;
+    (*(int *)userdata)++;
     SDL_SetError("enumerateFail");
     return SDL_ENUM_FAILURE;
 }
 
 // Looks for a name in a NULL-terminated list of filenames.
-static bool listContains(char** files, const char* name) {
-    for (char** file = files; *file != NULL; file++) {
+static bool listContains(char **files, const char *name) {
+    for (char **file = files; *file != NULL; file++) {
         if (SDL_strcmp(*file, name) == 0) {
             return true;
         }
@@ -65,7 +65,7 @@ static bool listContains(char** files, const char* name) {
 // used to make SDL_OpenIO() fail, as it allocates its stream with SDL_calloc().
 static bool closeIoCalled = false;
 
-static bool SDLCALL closeIoFlag(void* userdata) {
+static bool SDLCALL closeIoFlag(void *userdata) {
     (void)userdata;
     closeIoCalled = true;
     return true;
@@ -75,7 +75,7 @@ static SDL_calloc_func originalCalloc;
 static int callocCount = 0;
 static int failCallocAt = 0;
 
-static void* SDLCALL failingCalloc(size_t nmemb, size_t size) {
+static void *SDLCALL failingCalloc(size_t nmemb, size_t size) {
     if (++callocCount == failCallocAt) {
         return NULL;
     }
@@ -86,10 +86,10 @@ static void* SDLCALL failingCalloc(size_t nmemb, size_t size) {
 // A free() that notes when it is given watchedPointer, to see when PhysFS
 // frees a buffer that was handed over to it.
 static SDL_free_func originalFree;
-static void* watchedPointer = NULL;
+static void *watchedPointer = NULL;
 static bool watchedFreed = false;
 
-static void SDLCALL trackingFree(void* mem) {
+static void SDLCALL trackingFree(void *mem) {
     if (mem != NULL && mem == watchedPointer) {
         watchedFreed = true;
     }
@@ -101,7 +101,7 @@ static SDL_malloc_func originalMalloc;
 static int mallocCount = 0;
 static int failMallocAt = 0;
 
-static void* SDLCALL failingMalloc(size_t size) {
+static void *SDLCALL failingMalloc(size_t size) {
     if (++mallocCount == failMallocAt) {
         return NULL;
     }
@@ -117,7 +117,7 @@ static bool failingWrite = false;
 static bool failingShortWrite = false;
 static bool failingFlush = false;
 
-static PHYSFS_sint64 failingIoRead(PHYSFS_Io* io, void* buf, PHYSFS_uint64 len) {
+static PHYSFS_sint64 failingIoRead(PHYSFS_Io *io, void *buf, PHYSFS_uint64 len) {
     (void)io;
     (void)buf;
     (void)len;
@@ -125,7 +125,7 @@ static PHYSFS_sint64 failingIoRead(PHYSFS_Io* io, void* buf, PHYSFS_uint64 len) 
     return -1;
 }
 
-static PHYSFS_sint64 failingIoWrite(PHYSFS_Io* io, const void* buffer, PHYSFS_uint64 len) {
+static PHYSFS_sint64 failingIoWrite(PHYSFS_Io *io, const void *buffer, PHYSFS_uint64 len) {
     (void)io;
     (void)buffer;
     if (failingWrite) {
@@ -141,29 +141,29 @@ static PHYSFS_sint64 failingIoWrite(PHYSFS_Io* io, const void* buffer, PHYSFS_ui
     return (PHYSFS_sint64)len;
 }
 
-static int failingIoSeek(PHYSFS_Io* io, PHYSFS_uint64 offset) {
+static int failingIoSeek(PHYSFS_Io *io, PHYSFS_uint64 offset) {
     (void)io;
     (void)offset;
     return 1;
 }
 
-static PHYSFS_sint64 failingIoTell(PHYSFS_Io* io) {
+static PHYSFS_sint64 failingIoTell(PHYSFS_Io *io) {
     (void)io;
     return 0;
 }
 
-static PHYSFS_sint64 failingIoLength(PHYSFS_Io* io) {
+static PHYSFS_sint64 failingIoLength(PHYSFS_Io *io) {
     (void)io;
     return 0;
 }
 
-static PHYSFS_Io* failingIoDuplicate(PHYSFS_Io* io) {
+static PHYSFS_Io *failingIoDuplicate(PHYSFS_Io *io) {
     (void)io;
     PHYSFS_setErrorCode(PHYSFS_ERR_UNSUPPORTED);
     return NULL;
 }
 
-static int failingIoFlush(PHYSFS_Io* io) {
+static int failingIoFlush(PHYSFS_Io *io) {
     (void)io;
     if (failingFlush) {
         PHYSFS_setErrorCode(PHYSFS_ERR_IO);
@@ -173,14 +173,14 @@ static int failingIoFlush(PHYSFS_Io* io) {
     return 1;
 }
 
-static void failingIoDestroy(PHYSFS_Io* io) {
+static void failingIoDestroy(PHYSFS_Io *io) {
     SDL_free(io);
 }
 
-static void* failingOpenArchive(PHYSFS_Io* io, const char* name, int forWrite, int* claimed) {
+static void *failingOpenArchive(PHYSFS_Io *io, const char *name, int forWrite, int *claimed) {
     // Only claim the write directory made for this archiver, and leave
     // everything else to the real archivers.
-    const char* ext = SDL_strrchr(name, '.');
+    const char *ext = SDL_strrchr(name, '.');
     if (!forWrite || ext == NULL || SDL_strcmp(ext + 1, FAILING_EXTENSION) != 0) {
         return NULL;
     }
@@ -189,7 +189,7 @@ static void* failingOpenArchive(PHYSFS_Io* io, const char* name, int forWrite, i
     return io;
 }
 
-static PHYSFS_EnumerateCallbackResult failingEnumerate(void* opaque, const char* dirname, PHYSFS_EnumerateCallback cb, const char* origdir, void* callbackdata) {
+static PHYSFS_EnumerateCallbackResult failingEnumerate(void *opaque, const char *dirname, PHYSFS_EnumerateCallback cb, const char *origdir, void *callbackdata) {
     (void)opaque;
     (void)dirname;
     (void)cb;
@@ -198,17 +198,17 @@ static PHYSFS_EnumerateCallbackResult failingEnumerate(void* opaque, const char*
     return PHYSFS_ENUM_OK;
 }
 
-static PHYSFS_Io* failingOpenRead(void* opaque, const char* fnm) {
+static PHYSFS_Io *failingOpenRead(void *opaque, const char *fnm) {
     (void)opaque;
     (void)fnm;
     PHYSFS_setErrorCode(PHYSFS_ERR_NOT_FOUND);
     return NULL;
 }
 
-static PHYSFS_Io* failingOpenWrite(void* opaque, const char* filename) {
+static PHYSFS_Io *failingOpenWrite(void *opaque, const char *filename) {
     (void)opaque;
     (void)filename;
-    PHYSFS_Io* io = (PHYSFS_Io*)SDL_calloc(1, sizeof(PHYSFS_Io));
+    PHYSFS_Io *io = (PHYSFS_Io *)SDL_calloc(1, sizeof(PHYSFS_Io));
     if (io == NULL) {
         PHYSFS_setErrorCode(PHYSFS_ERR_OUT_OF_MEMORY);
         return NULL;
@@ -225,14 +225,14 @@ static PHYSFS_Io* failingOpenWrite(void* opaque, const char* filename) {
     return io;
 }
 
-static int failingRemove(void* opaque, const char* filename) {
+static int failingRemove(void *opaque, const char *filename) {
     (void)opaque;
     (void)filename;
     PHYSFS_setErrorCode(PHYSFS_ERR_UNSUPPORTED);
     return 0;
 }
 
-static int failingStat(void* opaque, const char* fn, PHYSFS_Stat* stat) {
+static int failingStat(void *opaque, const char *fn, PHYSFS_Stat *stat) {
     (void)opaque;
     (void)fn;
     (void)stat;
@@ -240,9 +240,9 @@ static int failingStat(void* opaque, const char* fn, PHYSFS_Stat* stat) {
     return 0;
 }
 
-static void failingCloseArchive(void* opaque) {
+static void failingCloseArchive(void *opaque) {
     // The archive owns the PhysFS_Io of the file it was opened on.
-    PHYSFS_Io* io = (PHYSFS_Io*)opaque;
+    PHYSFS_Io *io = (PHYSFS_Io *)opaque;
     io->destroy(io);
 }
 
@@ -260,10 +260,10 @@ static const PHYSFS_Archiver failingArchiver = {
     failingCloseArchive,
 };
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
     // Write into the directory given by CTest, rather than the real user pref
     // path, so that running the tests leaves nothing behind.
-    const char* writeRoot = argc > 1 ? argv[1] : "write";
+    const char *writeRoot = argc > 1 ? argv[1] : "write";
 
     // SDL_Init
     SDL_assert(SDL_Init(0));
@@ -271,7 +271,7 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_Init / SDL_PhysFS_Quit cycle, with a storage that is only
     // ready while PhysFS is initialized.
     {
-        SDL_Storage* storage = SDL_PhysFS_OpenStorage();
+        SDL_Storage *storage = SDL_PhysFS_OpenStorage();
         SDL_assert(storage != NULL);
         SDL_assert(SDL_StorageReady(storage) == false);
         SDL_assert(SDL_PhysFS_Init(argv[0]));
@@ -281,37 +281,44 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_CloseStorage(storage));
     }
 
-    // SDL_PhysFS_InitEx keeps SDL's own error when the pref path fails,
-    // rather than appending an unrelated PhysFS error to it.
+    // SDL_PhysFS_Init
+    SDL_assert(SDL_PhysFS_Init(argv[0]));
+
+    // SDL_PhysFS_MountPrefPath keeps SDL's own error when the pref path fails,
+    // rather than appending an unrelated PhysFS error to it, and leaves the
+    // write directory alone.
     SDL_ClearError();
-    SDL_assert(SDL_PhysFS_InitEx(argv[0], "SDL_PhysFS", NULL) == false);
+    SDL_assert(SDL_PhysFS_MountPrefPath("SDL_PhysFS", NULL, "pref") == false);
     SDL_assert(SDL_strstr(SDL_GetError(), "app") != NULL);
     SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
-    SDL_assert(SDL_strstr(SDL_GetError(), "SDL_PhysFS.h") == NULL);
+    SDL_assert(SDL_strstr(SDL_GetError(), "SDL_physfs.h") == NULL);
+    SDL_assert(SDL_PhysFS_GetWriteDirectory() == NULL);
 
-    // SDL_PhysFS_InitEx
-    SDL_assert(SDL_PhysFS_InitEx(argv[0], "SDL_PhysFS", "Test"));
-
-    // SDL_PhysFS_SetWriteDir / SDL_PhysFS_GetWriteDir, swapping the pref path
-    // that SDL_PhysFS_InitEx() mounted for the test's own write directory.
+    // SDL_PhysFS_MountPrefPath mounts the pref path, and writes to it.
     {
-        char* prefPath = SDL_GetPrefPath("SDL_PhysFS", "Test");
+        char *prefPath = SDL_GetPrefPath("SDL_PhysFS", "Test");
         SDL_assert(prefPath != NULL);
+        SDL_assert(SDL_PhysFS_MountPrefPath("SDL_PhysFS", "Test", "pref"));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint(prefPath), "pref/") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetWriteDirectory(), prefPath) == 0);
+
+        // SDL_PhysFS_SetWriteDirectory / SDL_PhysFS_GetWriteDirectory, swapping
+        // the pref path for the test's own write directory.
         SDL_assert(SDL_PhysFS_Unmount(prefPath));
         SDL_free(prefPath);
         SDL_assert(SDL_CreateDirectory(writeRoot));
-        SDL_assert(SDL_PhysFS_SetWriteDir(writeRoot));
-        SDL_assert(SDL_PhysFS_Mount(writeRoot, "pref"));
-        SDL_assert(SDL_PhysFS_GetWriteDir() != NULL);
-        SDL_assert(SDL_strlen(SDL_PhysFS_GetWriteDir()) > 0);
+        SDL_assert(SDL_PhysFS_SetWriteDirectory(writeRoot));
+        SDL_assert(SDL_PhysFS_Mount(writeRoot, "pref", true));
+        SDL_assert(SDL_PhysFS_GetWriteDirectory() != NULL);
+        SDL_assert(SDL_strlen(SDL_PhysFS_GetWriteDirectory()) > 0);
     }
 
     // SDL_PhysFS_Mount
-    SDL_assert(SDL_PhysFS_Mount("resources", "res"));
+    SDL_assert(SDL_PhysFS_Mount("resources", "res", true));
 
     // SDL_PhysFS_LoadBMP
     {
-        SDL_Surface* bmp = SDL_PhysFS_LoadBMP("res/test.bmp");
+        SDL_Surface *bmp = SDL_PhysFS_LoadBMP("res/test.bmp");
         SDL_assert(bmp != NULL);
         SDL_assert(bmp->w == 250);
         SDL_assert(bmp->h == 239);
@@ -329,16 +336,16 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_LoadFile
     {
         size_t size;
-        const char* text = (const char*)SDL_PhysFS_LoadFile("res/test.txt", &size);
+        const char *text = (const char *)SDL_PhysFS_LoadFile("res/test.txt", &size);
         SDL_assert(text != NULL);
         SDL_assert(size >= 12);
         SDL_assert(memcmp(text, "Hello, World", 12) == 0);
-        SDL_free((void*)text);
+        SDL_free((void *)text);
     }
 
     // SDL_PhysFS_LoadFile with NULL datasize
     {
-        void* data = SDL_PhysFS_LoadFile("res/test.txt", NULL);
+        void *data = SDL_PhysFS_LoadFile("res/test.txt", NULL);
         SDL_assert(data != NULL);
         SDL_free(data);
     }
@@ -347,7 +354,7 @@ int main(int argc, char* argv[]) {
     {
         SDL_AudioSpec wavSpec;
         Uint32 wavLength;
-        Uint8* wavBuffer;
+        Uint8 *wavBuffer;
         SDL_assert(SDL_PhysFS_LoadWAV("res/test.wav", &wavSpec, &wavBuffer, &wavLength));
         SDL_assert(wavBuffer != NULL);
         SDL_assert(wavLength > 200);
@@ -357,7 +364,7 @@ int main(int argc, char* argv[]) {
 
     // SDL_PhysFS_IOFromFile
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_GetIOSize(io) > 0);
         SDL_CloseIO(io);
@@ -365,7 +372,7 @@ int main(int argc, char* argv[]) {
 
     // Reading to the end of an IOStream reports SDL_IO_STATUS_EOF
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         char buffer[256];
         while (SDL_ReadIO(io, buffer, sizeof(buffer)) > 0) {
@@ -378,7 +385,7 @@ int main(int argc, char* argv[]) {
     // Seeking an IOStream, which exercises the SDL_PhysFS_SeekIO() callback
     // through every SDL_IOWhence. res/test.txt is the 13 bytes "Hello, World!".
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_GetIOSize(io) == 13);
 
@@ -448,9 +455,9 @@ int main(int argc, char* argv[]) {
     // Writing to a stream opened for reading fails, and keeps the PhysFS error
     // rather than reporting the stream as ready.
     {
-        PHYSFS_File* handle = PHYSFS_openRead("res/test.txt");
+        PHYSFS_File *handle = PHYSFS_openRead("res/test.txt");
         SDL_assert(handle != NULL);
-        SDL_IOStream* io = SDL_PhysFS_OpenIO(handle);
+        SDL_IOStream *io = SDL_PhysFS_IOFromHandle(handle);
         SDL_assert(io != NULL);
         SDL_assert(SDL_WriteIO(io, "data", 4) == 0);
         SDL_assert(SDL_GetIOStatus(io) == SDL_IO_STATUS_READONLY);
@@ -461,7 +468,7 @@ int main(int argc, char* argv[]) {
 
     // A short read at the end of the file is not an error.
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         char buffer[64];
         SDL_assert(SDL_ReadIO(io, buffer, sizeof(buffer)) == 13);
@@ -473,9 +480,9 @@ int main(int argc, char* argv[]) {
 
     // Reading a write-only stream sets an SDL error.
     {
-        PHYSFS_File* handle = PHYSFS_openWrite("readfail.txt");
+        PHYSFS_File *handle = PHYSFS_openWrite("readfail.txt");
         SDL_assert(handle != NULL);
-        SDL_IOStream* io = SDL_PhysFS_OpenIO(handle);
+        SDL_IOStream *io = SDL_PhysFS_IOFromHandle(handle);
         SDL_assert(io != NULL);
         char buffer[4];
         SDL_assert(SDL_ReadIO(io, buffer, sizeof(buffer)) == 0);
@@ -527,25 +534,25 @@ int main(int argc, char* argv[]) {
     SDL_assert(SDL_PhysFS_AllocatorMalloc(SDL_MAX_UINT64) == NULL);
     SDL_assert(SDL_PhysFS_AllocatorRealloc(NULL, SDL_MAX_UINT64) == NULL);
 
-    // SDL_PhysFS_WriteFile and read-back
-    SDL_assert(SDL_PhysFS_WriteFile("test.txt", "Hello World!", 12) == 12);
+    // SDL_PhysFS_SaveFile and read-back
+    SDL_assert(SDL_PhysFS_SaveFile("test.txt", "Hello World!", 12));
     {
         size_t datasize;
-        const char* data = (const char*)SDL_PhysFS_LoadFile("pref/test.txt", &datasize);
+        const char *data = (const char *)SDL_PhysFS_LoadFile("pref/test.txt", &datasize);
         SDL_assert(data != NULL);
         SDL_assert(datasize == 12);
         SDL_assert(memcmp(data, "Hello World!", 12) == 0);
-        SDL_free((void*)data);
+        SDL_free((void *)data);
     }
 
-    // SDL_PhysFS_WriteFile with a size of 0 writes an empty file, which
+    // SDL_PhysFS_SaveFile with a size of 0 writes an empty file, which
     // SDL_PhysFS_LoadFile() then reads back as empty.
     {
-        SDL_assert(SDL_PhysFS_WriteFile("empty.txt", NULL, 0) == 0);
-        SDL_assert(SDL_PhysFS_Exists("pref/empty.txt") == true);
+        SDL_assert(SDL_PhysFS_SaveFile("empty.txt", NULL, 0));
+        SDL_assert(SDL_PhysFS_GetPathInfo("pref/empty.txt", NULL) == true);
 
         size_t datasize = 123;
-        void* data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
+        void *data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
         SDL_assert(data != NULL);
         SDL_assert(datasize == 0);
         SDL_free(data);
@@ -553,11 +560,11 @@ int main(int argc, char* argv[]) {
 
     // An empty write truncates a file that already has contents.
     {
-        SDL_assert(SDL_PhysFS_WriteFile("empty.txt", "data", 4) == 4);
-        SDL_assert(SDL_PhysFS_WriteFile("empty.txt", NULL, 0) == 0);
+        SDL_assert(SDL_PhysFS_SaveFile("empty.txt", "data", 4));
+        SDL_assert(SDL_PhysFS_SaveFile("empty.txt", NULL, 0));
 
         size_t datasize = 123;
-        void* data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
+        void *data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
         SDL_assert(data != NULL);
         SDL_assert(datasize == 0);
         SDL_free(data);
@@ -568,7 +575,7 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_LoadFile zeroes datasize when the buffer for an empty file
     // cannot be allocated.
     {
-        SDL_assert(SDL_PhysFS_WriteFile("empty.txt", NULL, 0) == 0);
+        SDL_assert(SDL_PhysFS_SaveFile("empty.txt", NULL, 0));
 
         SDL_calloc_func callocFunc;
         SDL_realloc_func reallocFunc;
@@ -581,7 +588,7 @@ int main(int argc, char* argv[]) {
         // empty buffer.
         size_t datasize = 123;
         mallocCount = 0;
-        void* data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
+        void *data = SDL_PhysFS_LoadFile("pref/empty.txt", &datasize);
         SDL_assert(data != NULL);
         SDL_free(data);
         SDL_assert(mallocCount > 0);
@@ -601,53 +608,56 @@ int main(int argc, char* argv[]) {
     }
 
     // A NULL buffer is only allowed when nothing is being written.
-    SDL_assert(SDL_PhysFS_WriteFile("invalid.txt", NULL, 4) == 0);
-    SDL_assert(SDL_PhysFS_Exists("pref/invalid.txt") == false);
-    SDL_assert(SDL_PhysFS_WriteFile(NULL, "data", 4) == 0);
+    SDL_assert(SDL_PhysFS_SaveFile("invalid.txt", NULL, 4) == false);
+    SDL_assert(SDL_PhysFS_GetPathInfo("pref/invalid.txt", NULL) == false);
+    SDL_assert(SDL_PhysFS_SaveFile(NULL, "data", 4) == false);
 
-    // SDL_PhysFS_MountFromMemory
+    // SDL_PhysFS_MountFromMem
     {
         size_t zipSize;
-        void* zipData = SDL_PhysFS_LoadFile("res/test.zip", &zipSize);
+        void *zipData = SDL_PhysFS_LoadFile("res/test.zip", &zipSize);
         SDL_assert(zipData != NULL);
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "test.zip", "zip", false));
-        SDL_assert(SDL_PhysFS_Exists("zip/test.txt"));
+        SDL_assert(SDL_PhysFS_MountFromMem(zipData, zipSize, "test.zip", "zip", false));
+        SDL_assert(SDL_PhysFS_GetPathInfo("zip/test.txt", NULL));
 
-        // Mounting the same newDir again fails, rather than silently doing nothing.
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "test.zip", "zip2", false) == false);
+        // A NULL buffer is rejected.
+        SDL_assert(SDL_PhysFS_MountFromMem(NULL, zipSize, "null.zip", "null", false) == false);
+
+        // Mounting the same newdir again fails, rather than silently doing nothing.
+        SDL_assert(SDL_PhysFS_MountFromMem(zipData, zipSize, "test.zip", "zip2", false) == false);
         {
             size_t size;
-            const char* text = (const char*)SDL_PhysFS_LoadFile("zip/test.txt", &size);
+            const char *text = (const char *)SDL_PhysFS_LoadFile("zip/test.txt", &size);
             SDL_assert(text != NULL);
             SDL_assert(memcmp(text, "Hello, World", 12) == 0);
-            SDL_free((void*)text);
+            SDL_free((void *)text);
         }
         SDL_assert(SDL_PhysFS_Unmount("test.zip"));
         SDL_free(zipData);
     }
 
-    // SDL_PhysFS_MountFromIO
+    // SDL_PhysFS_Mount_IO
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.zip", NULL);
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("res/test.zip", NULL);
         SDL_assert(io != NULL);
-        SDL_assert(SDL_PhysFS_MountFromIO(io, "testio.zip", "zipio", true));
-        SDL_assert(SDL_PhysFS_Exists("zipio/test.txt"));
+        SDL_assert(SDL_PhysFS_Mount_IO(io, "testio.zip", "zipio", true));
+        SDL_assert(SDL_PhysFS_GetPathInfo("zipio/test.txt", NULL));
 
-        // Mounting the same newDir again fails, and still closes the stream.
-        SDL_IOStream* io2 = SDL_PhysFS_IOFromFile("res/test.zip", NULL);
+        // Mounting the same newdir again fails, and still closes the stream.
+        SDL_IOStream *io2 = SDL_PhysFS_IOFromFile("res/test.zip", NULL);
         SDL_assert(io2 != NULL);
-        SDL_assert(SDL_PhysFS_MountFromIO(io2, "testio.zip", "zipio2", true) == false);
+        SDL_assert(SDL_PhysFS_Mount_IO(io2, "testio.zip", "zipio2", true) == false);
         {
             size_t size;
-            const char* text = (const char*)SDL_PhysFS_LoadFile("zipio/test.txt", &size);
+            const char *text = (const char *)SDL_PhysFS_LoadFile("zipio/test.txt", &size);
             SDL_assert(text != NULL);
             SDL_assert(memcmp(text, "Hello, World", 12) == 0);
-            SDL_free((void*)text);
+            SDL_free((void *)text);
         }
         SDL_assert(SDL_PhysFS_Unmount("testio.zip"));
     }
 
-    // SDL_PhysFS_MountFromMemory with freeOnUnmount hands the buffer to
+    // SDL_PhysFS_MountFromMem with free_on_unmount hands the buffer to
     // PhysFS, which frees it on unmount.
     {
         SDL_malloc_func mallocFunc;
@@ -659,18 +669,18 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_SetMemoryFunctions(mallocFunc, callocFunc, reallocFunc, trackingFree));
 
         size_t zipSize;
-        void* zipData = SDL_PhysFS_LoadFile("res/test.zip", &zipSize);
+        void *zipData = SDL_PhysFS_LoadFile("res/test.zip", &zipSize);
         SDL_assert(zipData != NULL);
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)zipData, zipSize, "testex.zip", "zipex", true));
-        SDL_assert(SDL_PhysFS_Exists("zipex/test.txt"));
+        SDL_assert(SDL_PhysFS_MountFromMem(zipData, zipSize, "testex.zip", "zipex", true));
+        SDL_assert(SDL_PhysFS_GetPathInfo("zipex/test.txt", NULL));
 
-        // Mounting the same newDir again fails, and leaves the buffer with the
+        // Mounting the same newdir again fails, and leaves the buffer with the
         // caller, so this one is freed here.
-        void* again = SDL_PhysFS_LoadFile("res/test.zip", NULL);
+        void *again = SDL_PhysFS_LoadFile("res/test.zip", NULL);
         SDL_assert(again != NULL);
         watchedPointer = again;
         watchedFreed = false;
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)again, zipSize, "testex.zip", "zipex2", true) == false);
+        SDL_assert(SDL_PhysFS_MountFromMem(again, zipSize, "testex.zip", "zipex2", true) == false);
         SDL_assert(watchedFreed == false);
         watchedPointer = NULL;
         SDL_free(again);
@@ -683,12 +693,12 @@ int main(int argc, char* argv[]) {
 
         // Data that is not an archive fails to mount, and is not freed either.
         char notArchive[] = "not an archive";
-        void* plain = SDL_malloc(sizeof(notArchive));
+        void *plain = SDL_malloc(sizeof(notArchive));
         SDL_assert(plain != NULL);
         SDL_memcpy(plain, notArchive, sizeof(notArchive));
         watchedPointer = plain;
         watchedFreed = false;
-        SDL_assert(SDL_PhysFS_MountFromMemory((const unsigned char*)plain, sizeof(notArchive), "plain.zip", "plain", true) == false);
+        SDL_assert(SDL_PhysFS_MountFromMem(plain, sizeof(notArchive), "plain.zip", "plain", true) == false);
         SDL_assert(watchedFreed == false);
         watchedPointer = NULL;
         SDL_free(plain);
@@ -696,39 +706,39 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_SetMemoryFunctions(mallocFunc, callocFunc, reallocFunc, freeFunc));
     }
 
-    // SDL_PhysFS_MountFromIO closes the stream on invalid parameters too.
+    // SDL_PhysFS_Mount_IO closes the stream on invalid parameters too.
     {
         SDL_IOStreamInterface iface;
         SDL_INIT_INTERFACE(&iface);
         iface.close = closeIoFlag;
         closeIoCalled = false;
-        SDL_IOStream* io = SDL_OpenIO(&iface, NULL);
+        SDL_IOStream *io = SDL_OpenIO(&iface, NULL);
         SDL_assert(io != NULL);
-        SDL_assert(SDL_PhysFS_MountFromIO(io, NULL, "nullio", true) == false);
+        SDL_assert(SDL_PhysFS_Mount_IO(io, NULL, "nullio", true) == false);
         SDL_assert(closeIoCalled);
     }
 
     // SDL_PhysFS_CreateDirectory / SDL_PhysFS_RemovePath
     {
-        // SDL_PhysFS_WriteFile() cannot create missing parent directories, so
+        // SDL_PhysFS_SaveFile() cannot create missing parent directories, so
         // the directory has to exist before writing into it.
         SDL_assert(SDL_PhysFS_CreateDirectory("saves"));
 
         // Creating a directory that already exists is not an error.
         SDL_assert(SDL_PhysFS_CreateDirectory("saves"));
 
-        SDL_assert(SDL_PhysFS_WriteFile("saves/slot1.sav", "save", 4) == 4);
-        SDL_assert(SDL_PhysFS_Exists("pref/saves/slot1.sav") == true);
+        SDL_assert(SDL_PhysFS_SaveFile("saves/slot1.sav", "save", 4));
+        SDL_assert(SDL_PhysFS_GetPathInfo("pref/saves/slot1.sav", NULL) == true);
 
         // Paths here are relative to the write directory, whereas
-        // SDL_PhysFS_Exists() searches the mounted tree, where the write
+        // SDL_PhysFS_GetPathInfo(, NULL) searches the mounted tree, where the write
         // directory sits at pref.
         SDL_assert(SDL_PhysFS_RemovePath("saves/slot1.sav"));
-        SDL_assert(SDL_PhysFS_Exists("pref/saves/slot1.sav") == false);
+        SDL_assert(SDL_PhysFS_GetPathInfo("pref/saves/slot1.sav", NULL) == false);
 
         // The directory is empty now, so it can be removed too.
         SDL_assert(SDL_PhysFS_RemovePath("saves"));
-        SDL_assert(SDL_PhysFS_Exists("pref/saves") == false);
+        SDL_assert(SDL_PhysFS_GetPathInfo("pref/saves", NULL) == false);
 
         // Removing something that is not there fails.
         SDL_assert(SDL_PhysFS_RemovePath("saves/slot1.sav") == false);
@@ -740,11 +750,11 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
     }
 
-    // SDL_PhysFS_Exists
-    SDL_assert(SDL_PhysFS_Exists("res/test.bmp") == true);
-    SDL_assert(SDL_PhysFS_Exists("res/notfound.txt") == false);
+    // Testing for existence, through SDL_PhysFS_GetPathInfo() with no info
+    SDL_assert(SDL_PhysFS_GetPathInfo("res/test.bmp", NULL) == true);
+    SDL_assert(SDL_PhysFS_GetPathInfo("res/notfound.txt", NULL) == false);
     SDL_ClearError();
-    SDL_assert(SDL_PhysFS_Exists(NULL) == false);
+    SDL_assert(SDL_PhysFS_GetPathInfo(NULL, NULL) == false);
     SDL_assert(SDL_GetError()[0] != '\0');
 
     // SDL_PhysFS_GetPathInfo
@@ -757,12 +767,12 @@ int main(int argc, char* argv[]) {
         SDL_assert(info.size == 13u);
         SDL_assert(info.modify_time > 0);
 
-        // A directory reports no size. Unlike SDL_PhysFS_Exists(), which is
+        // A directory reports no size. Unlike SDL_PhysFS_GetPathInfo(, NULL), which is
         // true for both of these, the type tells the two apart.
         SDL_assert(SDL_PhysFS_GetPathInfo("res", &info));
         SDL_assert(info.type == SDL_PATHTYPE_DIRECTORY);
         SDL_assert(info.size == 0u);
-        SDL_assert(SDL_PhysFS_Exists("res") == true);
+        SDL_assert(SDL_PhysFS_GetPathInfo("res", NULL) == true);
 
         // Files inside an archive are reported the same way.
         SDL_assert(SDL_PhysFS_GetPathInfo("res/test.zip", &info));
@@ -788,15 +798,11 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_GetVersion
     SDL_assert(SDL_PhysFS_GetVersion() > 2);
 
-    // SDL_PhysFS_LoadDirectoryFiles
+    // SDL_PhysFS_GlobDirectory lists a directory's own entries with "*".
     int resourceCount = 0;
     {
-        char** files = SDL_PhysFS_LoadDirectoryFiles("res");
+        char **files = SDL_PhysFS_GlobDirectory("res", "*", 0, &resourceCount);
         SDL_assert(files != NULL);
-
-        for (char** file = files; *file != NULL; file++) {
-            resourceCount++;
-        }
 
         // Assert on the resources the tests actually depend on, rather than on
         // a hard-coded total that breaks whenever a file is added to
@@ -808,13 +814,7 @@ int main(int argc, char* argv[]) {
         SDL_assert(listContains(files, "notfound.txt") == false);
         SDL_assert(resourceCount >= 4);
 
-        SDL_PhysFS_FreeDirectoryFiles(files);
-
-        // A failure to enumerate reports why.
-        SDL_ClearError();
-        SDL_assert(SDL_PhysFS_LoadDirectoryFiles(NULL) == NULL);
-        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to enumerate directory") != NULL);
-        SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
+        SDL_free(files);
     }
 
     // SDL_PhysFS_EnumerateDirectory walks the same entries.
@@ -860,14 +860,14 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_GlobDirectory, over a tree built in the write directory.
     {
         SDL_assert(SDL_PhysFS_CreateDirectory("glob/sub/deep"));
-        SDL_assert(SDL_PhysFS_WriteFile("glob/a.txt", "a", 1) == 1);
-        SDL_assert(SDL_PhysFS_WriteFile("glob/b.dat", "b", 1) == 1);
-        SDL_assert(SDL_PhysFS_WriteFile("glob/sub/c.txt", "c", 1) == 1);
-        SDL_assert(SDL_PhysFS_WriteFile("glob/sub/deep/D.TXT", "d", 1) == 1);
+        SDL_assert(SDL_PhysFS_SaveFile("glob/a.txt", "a", 1));
+        SDL_assert(SDL_PhysFS_SaveFile("glob/b.dat", "b", 1));
+        SDL_assert(SDL_PhysFS_SaveFile("glob/sub/c.txt", "c", 1));
+        SDL_assert(SDL_PhysFS_SaveFile("glob/sub/deep/D.TXT", "d", 1));
 
         // No pattern lists the whole tree, relative to the given path.
         int count = -1;
-        char** files = SDL_PhysFS_GlobDirectory("pref/glob", NULL, 0, &count);
+        char **files = SDL_PhysFS_GlobDirectory("pref/glob", NULL, 0, &count);
         SDL_assert(files != NULL);
         SDL_assert(count == 6);
         SDL_assert(files[count] == NULL);
@@ -926,7 +926,7 @@ int main(int argc, char* argv[]) {
         SDL_free(files);
 
         // The root gives paths relative to the root, whether "", "/" or NULL.
-        const char* roots[] = { "", "/", NULL };
+        const char *roots[] = { "", "/", NULL };
         for (size_t i = 0; i < SDL_arraysize(roots); i++) {
             files = SDL_PhysFS_GlobDirectory(roots[i], "pref/glob/*.txt", 0, &count);
             SDL_assert(files != NULL);
@@ -952,13 +952,13 @@ int main(int argc, char* argv[]) {
     // SDL_PhysFS_IOFromFile writes and appends to files in the write
     // directory, which is mounted at pref.
     {
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("stream.txt", "w");
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("stream.txt", "w");
         SDL_assert(io != NULL);
         SDL_assert(SDL_WriteIO(io, "Hello", 5) == 5);
         SDL_assert(SDL_CloseIO(io));
 
         size_t size;
-        char* text = (char*)SDL_PhysFS_LoadFile("pref/stream.txt", &size);
+        char *text = (char *)SDL_PhysFS_LoadFile("pref/stream.txt", &size);
         SDL_assert(text != NULL && size == 5 && memcmp(text, "Hello", 5) == 0);
         SDL_free(text);
 
@@ -967,7 +967,7 @@ int main(int argc, char* argv[]) {
         SDL_assert(io != NULL);
         SDL_assert(SDL_IOprintf(io, ", %s!", "World") == 8);
         SDL_assert(SDL_CloseIO(io));
-        text = (char*)SDL_PhysFS_LoadFile("pref/stream.txt", &size);
+        text = (char *)SDL_PhysFS_LoadFile("pref/stream.txt", &size);
         SDL_assert(text != NULL && size == 13 && memcmp(text, "Hello, World!", 13) == 0);
         SDL_free(text);
 
@@ -1035,42 +1035,42 @@ int main(int argc, char* argv[]) {
     // to a directory on the real file system.
     {
         SDL_assert(SDL_PhysFS_CreateDirectory("extract/sub/deep"));
-        SDL_assert(SDL_PhysFS_WriteFile("extract/a.txt", "alpha", 5) == 5);
-        SDL_assert(SDL_PhysFS_WriteFile("extract/sub/b.txt", "beta", 4) == 4);
-        SDL_assert(SDL_PhysFS_WriteFile("extract/sub/deep/empty.txt", NULL, 0) == 0);
+        SDL_assert(SDL_PhysFS_SaveFile("extract/a.txt", "alpha", 5));
+        SDL_assert(SDL_PhysFS_SaveFile("extract/sub/b.txt", "beta", 4));
+        SDL_assert(SDL_PhysFS_SaveFile("extract/sub/deep/empty.txt", NULL, 0));
         SDL_assert(SDL_PhysFS_CreateDirectory("extract/emptydir"));
 
         // Bigger than one chunk of the copy, to make sure every chunk lands.
         const size_t bigSize = 20000;
-        char* big = (char*)SDL_malloc(bigSize);
+        char *big = (char *)SDL_malloc(bigSize);
         SDL_assert(big != NULL);
         for (size_t i = 0; i < bigSize; i++) {
             big[i] = (char)('a' + (i % 26));
         }
-        SDL_assert(SDL_PhysFS_WriteFile("extract/sub/big.bin", big, bigSize) == bigSize);
+        SDL_assert(SDL_PhysFS_SaveFile("extract/sub/big.bin", big, bigSize));
 
-        char* dest = NULL;
+        char *dest = NULL;
         SDL_assert(SDL_asprintf(&dest, "%s/extracted/nested", writeRoot) > 0);
         SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract", dest));
 
-        char* path = NULL;
+        char *path = NULL;
         size_t size = 0;
         SDL_PathInfo info;
 
         SDL_assert(SDL_asprintf(&path, "%s/a.txt", dest) > 0);
-        char* data = (char*)SDL_LoadFile(path, &size);
+        char *data = (char *)SDL_LoadFile(path, &size);
         SDL_assert(data != NULL && size == 5 && memcmp(data, "alpha", 5) == 0);
         SDL_free(data);
         SDL_free(path);
 
         SDL_assert(SDL_asprintf(&path, "%s/sub/b.txt", dest) > 0);
-        data = (char*)SDL_LoadFile(path, &size);
+        data = (char *)SDL_LoadFile(path, &size);
         SDL_assert(data != NULL && size == 4 && memcmp(data, "beta", 4) == 0);
         SDL_free(data);
         SDL_free(path);
 
         SDL_assert(SDL_asprintf(&path, "%s/sub/big.bin", dest) > 0);
-        data = (char*)SDL_LoadFile(path, &size);
+        data = (char *)SDL_LoadFile(path, &size);
         SDL_assert(data != NULL && size == bigSize && memcmp(data, big, bigSize) == 0);
         SDL_free(data);
         SDL_free(path);
@@ -1085,24 +1085,24 @@ int main(int argc, char* argv[]) {
 
         // Extracting again overwrites what is already there, and a trailing
         // slash on either path makes no difference.
-        SDL_assert(SDL_PhysFS_WriteFile("extract/a.txt", "omega", 5) == 5);
+        SDL_assert(SDL_PhysFS_SaveFile("extract/a.txt", "omega", 5));
         SDL_assert(SDL_asprintf(&path, "%s/", dest) > 0);
         SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract/", path));
         SDL_free(path);
         SDL_assert(SDL_asprintf(&path, "%s/a.txt", dest) > 0);
-        data = (char*)SDL_LoadFile(path, &size);
+        data = (char *)SDL_LoadFile(path, &size);
         SDL_assert(data != NULL && size == 5 && memcmp(data, "omega", 5) == 0);
         SDL_free(data);
         SDL_free(path);
 
         // The contents of an archive extract the same way.
-        char* zipDest = NULL;
+        char *zipDest = NULL;
         SDL_assert(SDL_asprintf(&zipDest, "%s/extracted/zip", writeRoot) > 0);
-        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "extractzip"));
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "extractzip", true));
         SDL_assert(SDL_PhysFS_ExtractDirectory("extractzip", zipDest));
         SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
         SDL_assert(SDL_asprintf(&path, "%s/test.txt", zipDest) > 0);
-        data = (char*)SDL_LoadFile(path, &size);
+        data = (char *)SDL_LoadFile(path, &size);
         SDL_assert(data != NULL && size == 13 && memcmp(data, "Hello, World!", 13) == 0);
         SDL_free(data);
         SDL_assert(SDL_RemovePath(path));
@@ -1119,7 +1119,7 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract", "") == false);
 
         // Clean up both trees.
-        const char* entries[] = {
+        const char *entries[] = {
             "sub/deep/empty.txt", "sub/deep", "sub/big.bin", "sub/b.txt", "sub",
             "emptydir", "a.txt"
         };
@@ -1142,7 +1142,7 @@ int main(int argc, char* argv[]) {
 
     // SDL_PhysFS_OpenStorage
     {
-        SDL_Storage* storage = SDL_PhysFS_OpenStorage();
+        SDL_Storage *storage = SDL_PhysFS_OpenStorage();
         SDL_assert(storage != NULL);
         SDL_assert(SDL_StorageReady(storage));
 
@@ -1159,7 +1159,7 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_ReadStorageFile(storage, "res/notfound.txt", text, 5) == false);
 
         // Archives are read the same way.
-        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "storagezip"));
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "storagezip", true));
         SDL_assert(SDL_GetStorageFileSize(storage, "storagezip/test.txt", &size));
         SDL_assert(size == 13);
         SDL_assert(SDL_ReadStorageFile(storage, "storagezip/test.txt", text, sizeof(text)));
@@ -1176,7 +1176,7 @@ int main(int argc, char* argv[]) {
         int count = 0;
         SDL_assert(SDL_EnumerateStorageDirectory(storage, "res", enumerateCounter, &count));
         SDL_assert(count >= 4);
-        char** files = SDL_GlobStorageDirectory(storage, "res", "*.zip", 0, &count);
+        char **files = SDL_GlobStorageDirectory(storage, "res", "*.zip", 0, &count);
         SDL_assert(files != NULL);
         SDL_assert(count == 1);
         SDL_assert(SDL_strcmp(files[0], "test.zip") == 0);
@@ -1213,20 +1213,23 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_CloseStorage(storage));
     }
 
-    // SDL_PhysFS_MountEx, SDL_PhysFS_GetRealDir, SDL_PhysFS_GetMountPoint and
+    // SDL_PhysFS_Mount, SDL_PhysFS_GetRealDirectory, SDL_PhysFS_GetMountPoint and
     // SDL_PhysFS_GetSearchPath. Both resources and test.zip have a test.txt,
     // so mounting both at the same point shows which one wins.
     {
         // resources is already mounted at res, by SDL_PhysFS_Mount().
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources"), "res/") == 0);
-        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.txt"), "resources") == 0);
 
         // Appending leaves the file with the mount that was there first.
-        SDL_assert(SDL_PhysFS_MountEx("resources/test.zip", "res", true));
-        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources") == 0);
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "res", true));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.txt"), "resources") == 0);
 
-        char** searchPath = SDL_PhysFS_GetSearchPath();
+        int searchCount = 0;
+        char **searchPath = SDL_PhysFS_GetSearchPath(&searchCount);
         SDL_assert(searchPath != NULL);
+        SDL_assert(searchCount >= 2);
+        SDL_assert(searchPath[searchCount] == NULL);
         int resources = -1;
         int zip = -1;
         for (int i = 0; searchPath[i] != NULL; i++) {
@@ -1238,40 +1241,40 @@ int main(int argc, char* argv[]) {
             }
         }
         SDL_assert(resources >= 0 && zip > resources);
-        SDL_PhysFS_FreeDirectoryFiles(searchPath);
+        SDL_free(searchPath);
         SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
 
         // Prepending puts it ahead, so the file comes from the archive instead.
-        SDL_assert(SDL_PhysFS_MountEx("resources/test.zip", "res", false));
-        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources/test.zip") == 0);
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "res", false));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.txt"), "resources/test.zip") == 0);
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "res/") == 0);
 
-        searchPath = SDL_PhysFS_GetSearchPath();
+        searchPath = SDL_PhysFS_GetSearchPath(NULL);
         SDL_assert(searchPath != NULL);
         SDL_assert(SDL_strcmp(searchPath[0], "resources/test.zip") == 0);
-        SDL_PhysFS_FreeDirectoryFiles(searchPath);
+        SDL_free(searchPath);
 
         // Files only one mount has still come from that mount.
-        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.bmp"), "resources") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.bmp"), "resources") == 0);
 
         // Mounting it again does nothing, rather than moving it.
-        SDL_assert(SDL_PhysFS_MountEx("resources/test.zip", "elsewhere", true));
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "elsewhere", true));
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "res/") == 0);
         SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
-        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("res/test.txt"), "resources") == 0);
 
         // The root is reported as "/".
-        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", NULL));
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", NULL, true));
         SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "/") == 0);
-        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("test.txt"), "resources/test.zip") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDirectory("test.txt"), "resources/test.zip") == 0);
         SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
 
         // Things that are not there report why.
-        SDL_assert(SDL_PhysFS_GetRealDir("res/notfound.txt") == NULL);
+        SDL_assert(SDL_PhysFS_GetRealDirectory("res/notfound.txt") == NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), "was not found in the search path") != NULL);
         SDL_assert(SDL_PhysFS_GetMountPoint("notmounted") == NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to find mount point") != NULL);
-        SDL_assert(SDL_PhysFS_GetRealDir(NULL) == NULL);
+        SDL_assert(SDL_PhysFS_GetRealDirectory(NULL) == NULL);
         SDL_assert(SDL_PhysFS_GetMountPoint(NULL) == NULL);
     }
 
@@ -1299,8 +1302,8 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_strcmp(SDL_GetError(), "Nothing from PhysFS") == 0);
 
         // A PhysFS failure inside SDL_PhysFS reports both where and why.
-        SDL_assert(SDL_PhysFS_Mount("notfound.zip", "notfound") == false);
-        SDL_assert(SDL_strstr(SDL_GetError(), "SDL_PhysFS.h:") != NULL);
+        SDL_assert(SDL_PhysFS_Mount("notfound.zip", "notfound", true) == false);
+        SDL_assert(SDL_strstr(SDL_GetError(), "SDL_physfs.h:") != NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to mount (") != NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
     }
@@ -1316,9 +1319,9 @@ int main(int argc, char* argv[]) {
 
         // PhysFS may open the file through SDL as well, so count the calls a
         // successful open makes, and fail only the last one, which is the
-        // stream SDL_PhysFS_OpenIO() creates.
+        // stream SDL_PhysFS_IOFromHandle() creates.
         callocCount = 0;
-        SDL_IOStream* io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
+        SDL_IOStream *io = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
         SDL_assert(io != NULL);
         SDL_assert(SDL_CloseIO(io));
         SDL_assert(callocCount > 0);
@@ -1334,7 +1337,7 @@ int main(int argc, char* argv[]) {
         // PhysFS refuses to unmount an archive with files still open in it, so
         // this fails if the handle was leaked.
         SDL_assert(SDL_PhysFS_Unmount("resources"));
-        SDL_assert(SDL_PhysFS_Mount("resources", "res"));
+        SDL_assert(SDL_PhysFS_Mount("resources", "res", true));
     }
 
     // SDL_PhysFS_Unmount
@@ -1355,41 +1358,41 @@ int main(int argc, char* argv[]) {
 
         // PhysFS only hands a path that is not a directory to an archiver, so
         // the write directory has to be a file.
-        char* writeDir = NULL;
+        char *writeDir = NULL;
         SDL_assert(SDL_asprintf(&writeDir, "%s/writedir." FAILING_EXTENSION, writeRoot) > 0);
-        SDL_IOStream* file = SDL_IOFromFile(writeDir, "wb");
+        SDL_IOStream *file = SDL_IOFromFile(writeDir, "wb");
         SDL_assert(file != NULL);
         SDL_assert(SDL_CloseIO(file));
-        SDL_assert(SDL_PhysFS_SetWriteDir(writeDir));
+        SDL_assert(SDL_PhysFS_SetWriteDirectory(writeDir));
 
         // Writing works while nothing fails.
-        SDL_assert(SDL_PhysFS_WriteFile("ok.txt", "data", 4) == 4);
+        SDL_assert(SDL_PhysFS_SaveFile("ok.txt", "data", 4));
 
-        // A failed write is a failed SDL_PhysFS_WriteFile().
+        // A failed write is a failed SDL_PhysFS_SaveFile().
         failingWrite = true;
-        SDL_assert(SDL_PhysFS_WriteFile("write.txt", "data", 4) == 0);
+        SDL_assert(SDL_PhysFS_SaveFile("write.txt", "data", 4) == false);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to write data to file") != NULL);
         failingWrite = false;
 
-        // A short write is a failed SDL_PhysFS_WriteFile() as well, rather
+        // A short write is a failed SDL_PhysFS_SaveFile() as well, rather
         // than a partial success.
         failingShortWrite = true;
-        SDL_assert(SDL_PhysFS_WriteFile("short.txt", "data", 4) == 0);
+        SDL_assert(SDL_PhysFS_SaveFile("short.txt", "data", 4) == false);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to write data to file") != NULL);
         failingShortWrite = false;
 
-        // A failed close is a failed SDL_PhysFS_WriteFile() too, as the data
+        // A failed close is a failed SDL_PhysFS_SaveFile() too, as the data
         // may never have reached the file.
         failingFlush = true;
-        SDL_assert(SDL_PhysFS_WriteFile("close.txt", "data", 4) == 0);
+        SDL_assert(SDL_PhysFS_SaveFile("close.txt", "data", 4) == false);
         SDL_assert(SDL_strstr(SDL_GetError(), "Failed to close file") != NULL);
         SDL_assert(SDL_strstr(SDL_GetError(), PHYSFS_getErrorByCode(PHYSFS_ERR_IO)) != NULL);
 
         // SDL_CloseIO() reports a failed close.
         {
-            PHYSFS_File* handle = PHYSFS_openWrite("stream.txt");
+            PHYSFS_File *handle = PHYSFS_openWrite("stream.txt");
             SDL_assert(handle != NULL);
-            SDL_IOStream* io = SDL_PhysFS_OpenIO(handle);
+            SDL_IOStream *io = SDL_PhysFS_IOFromHandle(handle);
             SDL_assert(io != NULL);
             SDL_assert(SDL_WriteIO(io, "data", 4) == 4);
             SDL_assert(SDL_CloseIO(io) == false);
@@ -1400,10 +1403,10 @@ int main(int argc, char* argv[]) {
 
         // SDL_CloseIO() reports a failed flush of buffered data.
         {
-            PHYSFS_File* handle = PHYSFS_openWrite("buffered.txt");
+            PHYSFS_File *handle = PHYSFS_openWrite("buffered.txt");
             SDL_assert(handle != NULL);
             SDL_assert(PHYSFS_setBuffer(handle, 64));
-            SDL_IOStream* io = SDL_PhysFS_OpenIO(handle);
+            SDL_IOStream *io = SDL_PhysFS_IOFromHandle(handle);
             SDL_assert(io != NULL);
             SDL_assert(SDL_WriteIO(io, "data", 4) == 4);
             failingWrite = true;
