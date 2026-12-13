@@ -102,6 +102,7 @@ bool SDL_PhysFS_Exists(const char* file);
 bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
 char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count); // Free with SDL_free()
 bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest);
+SDL_Storage* SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
 SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 int SDL_PhysFS_GetVersion(void);
 
@@ -126,6 +127,21 @@ Mix_Music* music = SDL_PhysFS_MIX_LoadAudio("music.ogg");
 // After
 MIX_Audio* audio = SDL_PhysFS_MIX_LoadAudio(mixer, "music.ogg", false);
 ```
+
+### SDL_Storage
+
+`SDL_PhysFS_OpenStorage()` opens PhysFS as an [`SDL_Storage`](https://wiki.libsdl.org/SDL3/CategoryStorage), so code written against SDL's storage API can read from anything mounted in PhysFS, archives included:
+
+``` c
+SDL_PhysFS_Mount("assets.zip", "assets");
+SDL_Storage* storage = SDL_PhysFS_OpenStorage();
+char** levels = SDL_GlobStorageDirectory(storage, "assets/levels", "*.dat", 0, NULL);
+// ...
+SDL_free(levels);
+SDL_CloseStorage(storage);
+```
+
+Reads go through the search path, and writes go to the write directory, as they do in PhysFS itself. PhysFS cannot rename paths or report free space, so `SDL_RenameStoragePath()` and `SDL_GetStorageSpaceRemaining()` are unsupported.
 
 ### Mounting from memory
 

@@ -73,6 +73,7 @@ SDL_PHYSFS_DEF bool SDL_PhysFS_Exists(const char* file);
 SDL_PHYSFS_DEF bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
 SDL_PHYSFS_DEF char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count);
 SDL_PHYSFS_DEF bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest);
+SDL_PHYSFS_DEF SDL_Storage* SDL_PhysFS_OpenStorage(void);
 SDL_PHYSFS_DEF SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 
 #ifdef _INCLUDE_PHYSFS_H_
@@ -1746,6 +1747,227 @@ bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest) {
     const bool result = SDL_PhysFS_EnumerateDirectory(path, SDL_PhysFS_ExtractCallback, &data);
     SDL_free(destDir);
     return result;
+}
+
+/**
+ * SDL_StorageInterface callback: ready.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageReady(void* userdata) {
+    (void)userdata;
+    return PHYSFS_isInit() != 0;
+}
+
+/**
+ * SDL_StorageInterface callback: enumerate.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageEnumerate(void* userdata, const char* path, SDL_EnumerateDirectoryCallback callback, void* callback_userdata) {
+    (void)userdata;
+    return SDL_PhysFS_EnumerateDirectory(path, callback, callback_userdata);
+}
+
+/**
+ * SDL_StorageInterface callback: info.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageInfo(void* userdata, const char* path, SDL_PathInfo* info) {
+    (void)userdata;
+    return SDL_PhysFS_GetPathInfo(path, info);
+}
+
+/**
+ * SDL_StorageInterface callback: read_file.
+ *
+ * As with SDL's own storage, the file has to be exactly the given length.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageReadFile(void* userdata, const char* path, void* destination, Uint64 length) {
+    (void)userdata;
+
+    PHYSFS_File* handle = PHYSFS_openRead(path);
+    if (handle == NULL) {
+        SDL_PhysFS_SetError("Failed to open file for reading");
+        return false;
+    }
+
+    const PHYSFS_sint64 size = PHYSFS_fileLength(handle);
+    if (size < 0) {
+        SDL_PhysFS_SetError("Cannot determine file size");
+        PHYSFS_close(handle);
+        return false;
+    }
+
+    if ((Uint64)size != length) {
+        PHYSFS_close(handle);
+        return SDL_SetError("SDL_PhysFS_StorageReadFile: File length did not exactly match the destination length");
+    }
+
+    // A single PHYSFS_readBytes() call is not guaranteed to return everything
+    // that was asked for, so keep reading until the buffer is full.
+    Uint64 read = 0;
+    while (read < length) {
+        const PHYSFS_sint64 bytes = PHYSFS_readBytes(handle, (char*)destination + read, length - read);
+        if (bytes <= 0) {
+            if (bytes < 0) {
+                SDL_PhysFS_SetError("Failed to read bytes from file");
+            }
+            else {
+                SDL_SetError("SDL_PhysFS_StorageReadFile: Unexpected end of '%s'", path);
+            }
+            PHYSFS_close(handle);
+            return false;
+        }
+
+        read += (Uint64)bytes;
+    }
+
+    PHYSFS_close(handle);
+    return true;
+}
+
+/**
+ * Writes a whole buffer to a file in the write directory.
+ *
+ * Unlike SDL_PhysFS_WriteFile(), this tells an empty write apart from a failed
+ * one.
+ *
+ * @internal
+ */
+static bool SDL_PhysFS_StorageWrite(const char* path, const void* source, Uint64 length) {
+    PHYSFS_File* handle = PHYSFS_openWrite(path);
+    if (handle == NULL) {
+        SDL_PhysFS_SetError("Failed to open file for writing");
+        return false;
+    }
+
+    // PhysFS only writes fewer bytes than asked for when something failed.
+    if (length > 0) {
+        const PHYSFS_sint64 written = PHYSFS_writeBytes(handle, source, length);
+        if (written < 0 || (Uint64)written < length) {
+            SDL_PhysFS_SetError("Failed to write data to file");
+            PHYSFS_close(handle);
+            return false;
+        }
+    }
+
+    // Closing flushes the data out, so the write has only succeeded once the
+    // handle is closed.
+    if (!PHYSFS_close(handle)) {
+        SDL_PhysFS_SetError("Failed to close file");
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * SDL_StorageInterface callback: write_file.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageWriteFile(void* userdata, const char* path, const void* source, Uint64 length) {
+    (void)userdata;
+    return SDL_PhysFS_StorageWrite(path, source, length);
+}
+
+/**
+ * SDL_StorageInterface callback: mkdir.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageMkdir(void* userdata, const char* path) {
+    (void)userdata;
+    return SDL_PhysFS_CreateDirectory(path);
+}
+
+/**
+ * SDL_StorageInterface callback: remove.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageRemove(void* userdata, const char* path) {
+    (void)userdata;
+    return SDL_PhysFS_RemovePath(path);
+}
+
+/**
+ * SDL_StorageInterface callback: copy.
+ *
+ * Reads oldpath from the search path, and writes newpath to the write
+ * directory.
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_StorageCopy(void* userdata, const char* oldpath, const char* newpath) {
+    (void)userdata;
+
+    size_t size = 0;
+    void* data = SDL_PhysFS_LoadFile(oldpath, &size);
+    if (data == NULL) {
+        return false;
+    }
+
+    const bool result = SDL_PhysFS_StorageWrite(newpath, data, size);
+    SDL_free(data);
+    return result;
+}
+
+/**
+ * Opens the PhysFS virtual file system as an SDL_Storage.
+ *
+ * This lets code written against SDL's storage API, such as
+ * SDL_ReadStorageFile() and SDL_GlobStorageDirectory(), read from everything
+ * mounted in PhysFS, including archives.
+ *
+ * @code
+ * SDL_PhysFS_Mount("assets.zip", "assets");
+ * SDL_Storage* storage = SDL_PhysFS_OpenStorage();
+ * Uint64 size;
+ * if (SDL_GetStorageFileSize(storage, "assets/level1.dat", &size)) {
+ *     void* data = SDL_malloc(size);
+ *     SDL_ReadStorageFile(storage, "assets/level1.dat", data, size);
+ *     // ...
+ *     SDL_free(data);
+ * }
+ * SDL_CloseStorage(storage);
+ * @endcode
+ *
+ * Reading, enumerating and querying paths all go through the PhysFS search
+ * path. Writing, creating directories and removing paths go to the PhysFS write
+ * directory, as they do in PhysFS itself, so a file written as "save.dat" is
+ * read back through wherever the write directory is mounted, such as
+ * "pref/save.dat" with SDL_PhysFS_InitEx(). SDL_CopyStorageFile() reads its
+ * source from the search path and writes its destination to the write
+ * directory.
+ *
+ * PhysFS cannot rename paths or report free space, so SDL_RenameStoragePath()
+ * and SDL_GetStorageSpaceRemaining() are unsupported.
+ *
+ * SDL_StorageReady() reports whether PhysFS is initialized. The storage holds
+ * no state of its own, so it can be opened before PhysFS is initialized, and
+ * it should be closed with SDL_CloseStorage() when it is no longer needed.
+ *
+ * @return The SDL_Storage*, or NULL on failure. Use SDL_GetError() for details.
+ *
+ * @see https://wiki.libsdl.org/SDL3/CategoryStorage
+ */
+SDL_Storage* SDL_PhysFS_OpenStorage(void) {
+    SDL_StorageInterface iface;
+    SDL_INIT_INTERFACE(&iface);
+    iface.ready = SDL_PhysFS_StorageReady;
+    iface.enumerate = SDL_PhysFS_StorageEnumerate;
+    iface.info = SDL_PhysFS_StorageInfo;
+    iface.read_file = SDL_PhysFS_StorageReadFile;
+    iface.write_file = SDL_PhysFS_StorageWriteFile;
+    iface.mkdir = SDL_PhysFS_StorageMkdir;
+    iface.remove = SDL_PhysFS_StorageRemove;
+    iface.copy = SDL_PhysFS_StorageCopy;
+    return SDL_OpenStorage(&iface, NULL);
 }
 
 #ifdef __cplusplus
