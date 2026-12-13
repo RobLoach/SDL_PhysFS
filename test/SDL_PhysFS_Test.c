@@ -785,6 +785,98 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_EnumerateDirectory("res", NULL, &count) == false);
     }
 
+    // SDL_PhysFS_GlobDirectory, over a tree built in the write directory.
+    {
+        SDL_assert(SDL_PhysFS_CreateDirectory("glob/sub/deep"));
+        SDL_assert(SDL_PhysFS_WriteFile("glob/a.txt", "a", 1) == 1);
+        SDL_assert(SDL_PhysFS_WriteFile("glob/b.dat", "b", 1) == 1);
+        SDL_assert(SDL_PhysFS_WriteFile("glob/sub/c.txt", "c", 1) == 1);
+        SDL_assert(SDL_PhysFS_WriteFile("glob/sub/deep/D.TXT", "d", 1) == 1);
+
+        // No pattern lists the whole tree, relative to the given path.
+        int count = -1;
+        char** files = SDL_PhysFS_GlobDirectory("pref/glob", NULL, 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 6);
+        SDL_assert(files[count] == NULL);
+        SDL_assert(listContains(files, "a.txt"));
+        SDL_assert(listContains(files, "b.dat"));
+        SDL_assert(listContains(files, "sub"));
+        SDL_assert(listContains(files, "sub/c.txt"));
+        SDL_assert(listContains(files, "sub/deep"));
+        SDL_assert(listContains(files, "sub/deep/D.TXT"));
+        SDL_free(files);
+
+        // A trailing slash on the path makes no difference.
+        files = SDL_PhysFS_GlobDirectory("pref/glob/", NULL, 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 6);
+        SDL_assert(listContains(files, "sub/c.txt"));
+        SDL_free(files);
+
+        // A wildcard does not cross a path separator.
+        files = SDL_PhysFS_GlobDirectory("pref/glob", "*.txt", 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 1);
+        SDL_assert(SDL_strcmp(files[0], "a.txt") == 0);
+        SDL_free(files);
+
+        // The pattern's own separators descend into subdirectories.
+        files = SDL_PhysFS_GlobDirectory("pref/glob", "*/*.txt", 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 1);
+        SDL_assert(SDL_strcmp(files[0], "sub/c.txt") == 0);
+        SDL_free(files);
+
+        // '?' matches a single character.
+        files = SDL_PhysFS_GlobDirectory("pref/glob", "?.dat", 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 1);
+        SDL_assert(SDL_strcmp(files[0], "b.dat") == 0);
+        SDL_free(files);
+
+        // Matching is case sensitive, unless asked otherwise.
+        files = SDL_PhysFS_GlobDirectory("pref/glob", "sub/deep/*.txt", 0, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 0);
+        SDL_assert(files[0] == NULL);
+        SDL_free(files);
+        files = SDL_PhysFS_GlobDirectory("pref/glob", "sub/deep/*.txt", SDL_GLOB_CASEINSENSITIVE, &count);
+        SDL_assert(files != NULL);
+        SDL_assert(count == 1);
+        SDL_assert(SDL_strcmp(files[0], "sub/deep/D.TXT") == 0);
+        SDL_free(files);
+
+        // Archives are searched like any other directory, and count may be NULL.
+        files = SDL_PhysFS_GlobDirectory("res", "*.zip", 0, NULL);
+        SDL_assert(files != NULL);
+        SDL_assert(listContains(files, "test.zip"));
+        SDL_free(files);
+
+        // The root gives paths relative to the root, whether "", "/" or NULL.
+        const char* roots[] = { "", "/", NULL };
+        for (size_t i = 0; i < SDL_arraysize(roots); i++) {
+            files = SDL_PhysFS_GlobDirectory(roots[i], "pref/glob/*.txt", 0, &count);
+            SDL_assert(files != NULL);
+            SDL_assert(count == 1);
+            SDL_assert(SDL_strcmp(files[0], "pref/glob/a.txt") == 0);
+            SDL_free(files);
+        }
+
+        // Relative paths are rejected.
+        files = SDL_PhysFS_GlobDirectory("pref/../res", NULL, 0, &count);
+        SDL_assert(files == NULL);
+        SDL_assert(count == 0);
+
+        SDL_assert(SDL_PhysFS_RemovePath("glob/sub/deep/D.TXT"));
+        SDL_assert(SDL_PhysFS_RemovePath("glob/sub/deep"));
+        SDL_assert(SDL_PhysFS_RemovePath("glob/sub/c.txt"));
+        SDL_assert(SDL_PhysFS_RemovePath("glob/sub"));
+        SDL_assert(SDL_PhysFS_RemovePath("glob/b.dat"));
+        SDL_assert(SDL_PhysFS_RemovePath("glob/a.txt"));
+        SDL_assert(SDL_PhysFS_RemovePath("glob"));
+    }
+
     // SDL_PhysFS_IOStatus
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_OK) == SDL_IO_STATUS_READY);
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_PAST_EOF) == SDL_IO_STATUS_EOF);

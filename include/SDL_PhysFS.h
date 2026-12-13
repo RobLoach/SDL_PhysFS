@@ -71,6 +71,7 @@ SDL_PHYSFS_DEF bool SDL_PhysFS_EnumerateDirectory(const char* path, SDL_Enumerat
 SDL_PHYSFS_DEF void SDL_PhysFS_FreeDirectoryFiles(char** files);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Exists(const char* file);
 SDL_PHYSFS_DEF bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
+SDL_PHYSFS_DEF char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count);
 SDL_PHYSFS_DEF SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 
 #ifdef _INCLUDE_PHYSFS_H_
@@ -1409,6 +1410,86 @@ bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info) {
     info->access_time = SDL_PhysFS_StatTime(stat.accesstime);
 
     return true;
+}
+
+/**
+ * SDL_StorageInterface callback: enumerate, for SDL_PhysFS_GlobDirectory().
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_GlobEnumerate(void* userdata, const char* path, SDL_EnumerateDirectoryCallback callback, void* callback_userdata) {
+    (void)userdata;
+    return SDL_PhysFS_EnumerateDirectory(path, callback, callback_userdata);
+}
+
+/**
+ * SDL_StorageInterface callback: info, for SDL_PhysFS_GlobDirectory().
+ *
+ * @internal
+ */
+static bool SDLCALL SDL_PhysFS_GlobInfo(void* userdata, const char* path, SDL_PathInfo* info) {
+    (void)userdata;
+    return SDL_PhysFS_GetPathInfo(path, info);
+}
+
+/**
+ * Enumerate a directory tree in PhysFS, filtered by an optional pattern.
+ *
+ * This works the same as SDL_GlobDirectory(), with the same pattern rules: `*`
+ * matches any number of characters and `?` matches one, but neither crosses a
+ * `/`, so a pattern only descends into subdirectories through its own path
+ * separators. A NULL pattern matches every file and directory in the whole
+ * tree. SDL_GLOB_CASEINSENSITIVE matches regardless of case.
+ *
+ * The returned paths are relative to `path`.
+ *
+ * @code
+ * int count;
+ * char** files = SDL_PhysFS_GlobDirectory("assets/sprites", "*.png", 0, &count);
+ * for (int i = 0; i < count; i++) {
+ *     SDL_Log("%s", files[i]); // "player.png"
+ * }
+ * SDL_free(files);
+ * @endcode
+ *
+ * @param path The path of the directory to enumerate. "" or NULL is the root.
+ * @param pattern The pattern that files in the directory must match. Can be NULL.
+ * @param flags SDL_GLOB_* bitflags that affect this search.
+ * @param count On return, the number of entries in the returned array. Can be NULL.
+ *
+ * @return A NULL-terminated array of strings, or NULL on failure. Use
+ *         SDL_GetError() for details. This is a single allocation that should
+ *         be freed with SDL_free() when it is no longer needed.
+ *
+ * @see SDL_PhysFS_EnumerateDirectory()
+ * @see https://wiki.libsdl.org/SDL3/SDL_GlobDirectory
+ */
+char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count) {
+    if (count != NULL) {
+        *count = 0;
+    }
+
+    // SDL treats a path of "/" as having a one character prefix to strip from
+    // each result, while SDL_PhysFS_EnumerateDirectory() gives the root an
+    // empty dirname, so the root is always passed as "".
+    if (path == NULL || SDL_strcmp(path, "/") == 0) {
+        path = "";
+    }
+
+    // SDL's globbing works on any SDL_Storage, so a storage that only knows
+    // how to enumerate and query PhysFS gets the exact same matching rules.
+    SDL_StorageInterface iface;
+    SDL_INIT_INTERFACE(&iface);
+    iface.enumerate = SDL_PhysFS_GlobEnumerate;
+    iface.info = SDL_PhysFS_GlobInfo;
+    SDL_Storage* storage = SDL_OpenStorage(&iface, NULL);
+    if (storage == NULL) {
+        return NULL;
+    }
+
+    char** result = SDL_GlobStorageDirectory(storage, path, pattern, flags, count);
+    SDL_CloseStorage(storage);
+    return result;
 }
 
 #ifdef __cplusplus

@@ -100,6 +100,7 @@ bool SDL_PhysFS_EnumerateDirectory(const char* path, SDL_EnumerateDirectoryCallb
 void SDL_PhysFS_FreeDirectoryFiles(char** files);
 bool SDL_PhysFS_Exists(const char* file);
 bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
+char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count); // Free with SDL_free()
 SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 int SDL_PhysFS_GetVersion(void);
 
