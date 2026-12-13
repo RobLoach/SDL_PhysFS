@@ -1287,6 +1287,24 @@ int main(int argc, char* argv[]) {
     SDL_assert(SDL_PhysFS_IOStatus(-1) == SDL_IO_STATUS_ERROR);
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_IO) == SDL_IO_STATUS_ERROR);
 
+    // SDL_PhysFS_SetError appends the PhysFS error, and clears it.
+    {
+        PHYSFS_setErrorCode(PHYSFS_ERR_NOT_FOUND);
+        SDL_assert(SDL_PhysFS_SetError("Failed to load %s %d", "level", 1) == false);
+        SDL_assert(SDL_strcmp(SDL_GetError(), "Failed to load level 1 (not found)") == 0);
+        SDL_assert(PHYSFS_getLastErrorCode() == PHYSFS_ERR_OK);
+
+        // With no PhysFS error, the message is left as it is.
+        SDL_assert(SDL_PhysFS_SetError("Nothing from PhysFS") == false);
+        SDL_assert(SDL_strcmp(SDL_GetError(), "Nothing from PhysFS") == 0);
+
+        // A PhysFS failure inside SDL_PhysFS reports both where and why.
+        SDL_assert(SDL_PhysFS_Mount("notfound.zip", "notfound") == false);
+        SDL_assert(SDL_strstr(SDL_GetError(), "SDL_PhysFS.h:") != NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to mount (") != NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "(no error)") == NULL);
+    }
+
     // SDL_PhysFS_IOFromFile closes the PhysFS handle when the stream cannot
     // be created, rather than leaving it open.
     {

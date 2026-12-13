@@ -39,6 +39,10 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    if (SDL_PhysFS_SetError("Linked %s", "SDL_PhysFS_SetError")) {
+        return 1;
+    }
+
     if (!SDL_PhysFS_Quit()) {
         return 1;
     }

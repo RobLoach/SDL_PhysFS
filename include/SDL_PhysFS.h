@@ -79,6 +79,7 @@ SDL_PHYSFS_DEF const char* SDL_PhysFS_GetRealDir(const char* filename);
 SDL_PHYSFS_DEF const char* SDL_PhysFS_GetMountPoint(const char* dir);
 SDL_PHYSFS_DEF char** SDL_PhysFS_GetSearchPath(void);
 SDL_PHYSFS_DEF SDL_IOStatus SDL_PhysFS_IOStatus(int error);
+SDL_PHYSFS_DEF bool SDL_PhysFS_SetError(SDL_PRINTF_FORMAT_STRING const char* fmt, ...) SDL_PRINTF_VARARG_FUNC(1);
 
 #ifdef _INCLUDE_PHYSFS_H_
 SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
@@ -191,13 +192,15 @@ SDL_PHYSFS_DEF SDL_IOStream *SDL_PhysFS_OpenIO(PHYSFS_File *handle);
 extern "C" {
 #endif
 
-#ifndef SDL_PhysFS_SetError
+#ifndef SDL_PhysFS_ReportError
 /**
- * Reports the latest PhysFS error to SDL.
+ * Reports the latest PhysFS error to SDL, along with where it happened.
  *
  * @param description A description of the error that occurred.
+ *
+ * @internal
  */
-#define SDL_PhysFS_SetError(description) do { SDL_SetError("SDL_PhysFS.h:%d: %s (%s)", __LINE__, description, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode())); } while(0)
+#define SDL_PhysFS_ReportError(description) do { SDL_PhysFS_SetError("SDL_PhysFS.h:%d: %s", __LINE__, description); } while(0)
 #endif
 
 /**
@@ -266,7 +269,7 @@ bool SDL_PhysFS_Init(const char* argv) {
     PHYSFS_setAllocator(&allocator);
 
     if (PHYSFS_init(argv) == 0) {
-        SDL_PhysFS_SetError("Failed to initialize PhysFS");
+        SDL_PhysFS_ReportError("Failed to initialize PhysFS");
         return false;
     }
 
@@ -318,7 +321,7 @@ bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app) {
  */
 bool SDL_PhysFS_Quit(void) {
     if (PHYSFS_deinit() == 0) {
-        SDL_PhysFS_SetError("Failed to deinitialize PhysFS");
+        SDL_PhysFS_ReportError("Failed to deinitialize PhysFS");
         return false;
     }
 
@@ -377,6 +380,58 @@ SDL_IOStatus SDL_PhysFS_IOStatus(int error) {
 }
 
 /**
+ * Sets the SDL error message, with the latest PhysFS error appended to it.
+ *
+ * This turns a PhysFS failure into an SDL error, for code that calls PhysFS
+ * directly, such as through SDL_PhysFS_OpenIO(). The PhysFS error is appended
+ * in parentheses, and left out when PhysFS has none to report.
+ *
+ * @code
+ * PHYSFS_File* handle = PHYSFS_openRead("data.bin");
+ * if (handle == NULL) {
+ *     // SDL_GetError() is then "Failed to open data.bin (not found)".
+ *     return SDL_PhysFS_SetError("Failed to open %s", "data.bin");
+ * }
+ * @endcode
+ *
+ * Reading the PhysFS error clears it, as PHYSFS_getLastErrorCode() does.
+ *
+ * @param fmt A printf()-style message format string.
+ * @param ... Additional parameters matching % tokens in the fmt string, if any.
+ *
+ * @return false, so it can be returned straight from a failing function.
+ *
+ * @see https://wiki.libsdl.org/SDL3/SDL_SetError
+ */
+bool SDL_PhysFS_SetError(SDL_PRINTF_FORMAT_STRING const char* fmt, ...) {
+    // Read the PhysFS error first, as it is cleared once it is read.
+    const PHYSFS_ErrorCode err = PHYSFS_getLastErrorCode();
+
+    if (fmt == NULL) {
+        fmt = "";
+    }
+
+    char* message = NULL;
+    va_list ap;
+    va_start(ap, fmt);
+    const int length = SDL_vasprintf(&message, fmt, ap);
+    va_end(ap);
+    if (length < 0) {
+        return false;
+    }
+
+    if (err == PHYSFS_ERR_OK) {
+        SDL_SetError("%s", message);
+    }
+    else {
+        SDL_SetError("%s (%s)", message, PHYSFS_getErrorByCode(err));
+    }
+
+    SDL_free(message);
+    return false;
+}
+
+/**
  * Mounts the given directory, at the given mount point.
  *
  * It is added to the end of the search path, so files that an earlier mount
@@ -423,7 +478,7 @@ bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint) {
  */
 bool SDL_PhysFS_MountEx(const char* newDir, const char* mountPoint, bool appendToPath) {
     if (PHYSFS_mount(newDir, mountPoint, appendToPath ? 1 : 0) == 0) {
-        SDL_PhysFS_SetError("Failed to mount");
+        SDL_PhysFS_ReportError("Failed to mount");
         return false;
     }
 
@@ -496,7 +551,7 @@ bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, 
 
     // PhysFS only calls the free function once the mount has succeeded.
     if (PHYSFS_mountMemory(fileData, (PHYSFS_uint64)dataSize, freeOnUnmount ? SDL_free : NULL, newDir, mountPoint, 1) == 0) {
-        SDL_PhysFS_SetError("Failed to mount internal memory");
+        SDL_PhysFS_ReportError("Failed to mount internal memory");
         return false;
     }
 
@@ -553,7 +608,7 @@ bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* m
     // PhysFS owns the buffer, and frees it with SDL_free() on unmount.
     if (PHYSFS_mountMemory(fileData, (PHYSFS_uint64)dataSize, SDL_free, newDir, mountPoint, 1) == 0) {
         SDL_free(fileData);
-        SDL_PhysFS_SetError("Failed to mount IOStream data");
+        SDL_PhysFS_ReportError("Failed to mount IOStream data");
         return false;
     }
 
@@ -571,7 +626,7 @@ bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* m
  */
 bool SDL_PhysFS_Unmount(const char* oldDir) {
     if (PHYSFS_unmount(oldDir) == 0) {
-        SDL_PhysFS_SetError("Failed to unmount old directory");
+        SDL_PhysFS_ReportError("Failed to unmount old directory");
         return false;
     }
 
@@ -911,21 +966,21 @@ SDL_IOStream* SDL_PhysFS_IOFromFile(const char* filename, const char* mode) {
     if (mode[0] == 'r') {
         handle = PHYSFS_openRead(filename);
         if (handle == NULL) {
-            SDL_PhysFS_SetError("Failed to open file for reading");
+            SDL_PhysFS_ReportError("Failed to open file for reading");
             return NULL;
         }
     }
     else if (mode[0] == 'w') {
         handle = PHYSFS_openWrite(filename);
         if (handle == NULL) {
-            SDL_PhysFS_SetError("Failed to open file for writing");
+            SDL_PhysFS_ReportError("Failed to open file for writing");
             return NULL;
         }
     }
     else {
         handle = PHYSFS_openAppend(filename);
         if (handle == NULL) {
-            SDL_PhysFS_SetError("Failed to open file for appending");
+            SDL_PhysFS_ReportError("Failed to open file for appending");
             return NULL;
         }
     }
@@ -1061,7 +1116,7 @@ void* SDL_PhysFS_LoadFile(const char* filename, size_t *datasize) {
 
     PHYSFS_File* handle = PHYSFS_openRead(filename);
     if (handle == NULL) {
-        SDL_PhysFS_SetError("Failed to load file");
+        SDL_PhysFS_ReportError("Failed to load file");
         if (datasize != NULL) {
             *datasize = 0;
         }
@@ -1071,7 +1126,7 @@ void* SDL_PhysFS_LoadFile(const char* filename, size_t *datasize) {
     // Check to see how large the file is.
     PHYSFS_sint64 size = PHYSFS_fileLength(handle);
     if (size < 0) {
-        SDL_PhysFS_SetError("Cannot determine file size");
+        SDL_PhysFS_ReportError("Cannot determine file size");
         if (datasize != NULL) {
             *datasize = 0;
         }
@@ -1131,7 +1186,7 @@ void* SDL_PhysFS_LoadFile(const char* filename, size_t *datasize) {
             }
             SDL_free(buffer);
             if (bytes < 0) {
-                SDL_PhysFS_SetError("Failed to read bytes from file");
+                SDL_PhysFS_ReportError("Failed to read bytes from file");
             }
             else {
                 // The file claimed to be longer than the data behind it, which
@@ -1193,7 +1248,7 @@ size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size) {
 
     PHYSFS_File* handle = PHYSFS_openWrite(file);
     if (handle == NULL) {
-        SDL_PhysFS_SetError("Failed to open file for writing");
+        SDL_PhysFS_ReportError("Failed to open file for writing");
         return 0;
     }
 
@@ -1201,7 +1256,7 @@ size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size) {
     // nothing left to do.
     if (size == 0) {
         if (!PHYSFS_close(handle)) {
-            SDL_PhysFS_SetError("Failed to close file");
+            SDL_PhysFS_ReportError("Failed to close file");
         }
 
         return 0;
@@ -1210,7 +1265,7 @@ size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size) {
     // PhysFS only writes fewer bytes than asked for when something failed.
     PHYSFS_sint64 bytesWritten = PHYSFS_writeBytes(handle, buffer, (PHYSFS_uint64)size);
     if (bytesWritten < 0 || (PHYSFS_uint64)bytesWritten < (PHYSFS_uint64)size) {
-        SDL_PhysFS_SetError("Failed to write data to file");
+        SDL_PhysFS_ReportError("Failed to write data to file");
         PHYSFS_close(handle);
         return 0;
     }
@@ -1218,7 +1273,7 @@ size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size) {
     // Closing flushes the data out, so the write has only succeeded once the
     // handle is closed.
     if (!PHYSFS_close(handle)) {
-        SDL_PhysFS_SetError("Failed to close file");
+        SDL_PhysFS_ReportError("Failed to close file");
         return 0;
     }
 
@@ -1234,7 +1289,7 @@ size_t SDL_PhysFS_WriteFile(const char* file, const void* buffer, size_t size) {
  */
 bool SDL_PhysFS_SetWriteDir(const char* path) {
     if (PHYSFS_setWriteDir(path) == 0) {
-        SDL_PhysFS_SetError("Failed to set write directory");
+        SDL_PhysFS_ReportError("Failed to set write directory");
         return false;
     }
 
@@ -1271,7 +1326,7 @@ bool SDL_PhysFS_CreateDirectory(const char* path) {
     }
 
     if (PHYSFS_mkdir(path) == 0) {
-        SDL_PhysFS_SetError("Failed to create directory");
+        SDL_PhysFS_ReportError("Failed to create directory");
         return false;
     }
 
@@ -1296,7 +1351,7 @@ bool SDL_PhysFS_RemovePath(const char* path) {
     }
 
     if (PHYSFS_delete(path) == 0) {
-        SDL_PhysFS_SetError("Failed to remove path");
+        SDL_PhysFS_ReportError("Failed to remove path");
         return false;
     }
 
@@ -1324,7 +1379,7 @@ bool SDL_PhysFS_RemovePath(const char* path) {
 char** SDL_PhysFS_LoadDirectoryFiles(const char *directory) {
     char** files = PHYSFS_enumerateFiles(directory);
     if (files == NULL) {
-        SDL_PhysFS_SetError("Failed to enumerate directory");
+        SDL_PhysFS_ReportError("Failed to enumerate directory");
     }
 
     return files;
@@ -1417,7 +1472,7 @@ bool SDL_PhysFS_EnumerateDirectory(const char* path, SDL_EnumerateDirectoryCallb
             // Keep the callback's own error, and clear PHYSFS_ERR_APP_CALLBACK.
             PHYSFS_getLastErrorCode();
         } else {
-            SDL_PhysFS_SetError("Failed to enumerate directory");
+            SDL_PhysFS_ReportError("Failed to enumerate directory");
         }
         result = false;
     }
@@ -1503,7 +1558,7 @@ bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info) {
 
     PHYSFS_Stat stat;
     if (PHYSFS_stat(path, &stat) == 0) {
-        SDL_PhysFS_SetError("Failed to query path information");
+        SDL_PhysFS_ReportError("Failed to query path information");
         return false;
     }
 
@@ -1830,13 +1885,13 @@ static bool SDLCALL SDL_PhysFS_StorageReadFile(void* userdata, const char* path,
 
     PHYSFS_File* handle = PHYSFS_openRead(path);
     if (handle == NULL) {
-        SDL_PhysFS_SetError("Failed to open file for reading");
+        SDL_PhysFS_ReportError("Failed to open file for reading");
         return false;
     }
 
     const PHYSFS_sint64 size = PHYSFS_fileLength(handle);
     if (size < 0) {
-        SDL_PhysFS_SetError("Cannot determine file size");
+        SDL_PhysFS_ReportError("Cannot determine file size");
         PHYSFS_close(handle);
         return false;
     }
@@ -1853,7 +1908,7 @@ static bool SDLCALL SDL_PhysFS_StorageReadFile(void* userdata, const char* path,
         const PHYSFS_sint64 bytes = PHYSFS_readBytes(handle, (char*)destination + read, length - read);
         if (bytes <= 0) {
             if (bytes < 0) {
-                SDL_PhysFS_SetError("Failed to read bytes from file");
+                SDL_PhysFS_ReportError("Failed to read bytes from file");
             }
             else {
                 SDL_SetError("SDL_PhysFS_StorageReadFile: Unexpected end of '%s'", path);
@@ -1880,7 +1935,7 @@ static bool SDLCALL SDL_PhysFS_StorageReadFile(void* userdata, const char* path,
 static bool SDL_PhysFS_StorageWrite(const char* path, const void* source, Uint64 length) {
     PHYSFS_File* handle = PHYSFS_openWrite(path);
     if (handle == NULL) {
-        SDL_PhysFS_SetError("Failed to open file for writing");
+        SDL_PhysFS_ReportError("Failed to open file for writing");
         return false;
     }
 
@@ -1888,7 +1943,7 @@ static bool SDL_PhysFS_StorageWrite(const char* path, const void* source, Uint64
     if (length > 0) {
         const PHYSFS_sint64 written = PHYSFS_writeBytes(handle, source, length);
         if (written < 0 || (Uint64)written < length) {
-            SDL_PhysFS_SetError("Failed to write data to file");
+            SDL_PhysFS_ReportError("Failed to write data to file");
             PHYSFS_close(handle);
             return false;
         }
@@ -1897,7 +1952,7 @@ static bool SDL_PhysFS_StorageWrite(const char* path, const void* source, Uint64
     // Closing flushes the data out, so the write has only succeeded once the
     // handle is closed.
     if (!PHYSFS_close(handle)) {
-        SDL_PhysFS_SetError("Failed to close file");
+        SDL_PhysFS_ReportError("Failed to close file");
         return false;
     }
 
@@ -2067,7 +2122,7 @@ const char* SDL_PhysFS_GetMountPoint(const char* dir) {
 
     const char* mountPoint = PHYSFS_getMountPoint(dir);
     if (mountPoint == NULL) {
-        SDL_PhysFS_SetError("Failed to find mount point");
+        SDL_PhysFS_ReportError("Failed to find mount point");
     }
 
     return mountPoint;
@@ -2096,7 +2151,7 @@ const char* SDL_PhysFS_GetMountPoint(const char* dir) {
 char** SDL_PhysFS_GetSearchPath(void) {
     char** searchPath = PHYSFS_getSearchPath();
     if (searchPath == NULL) {
-        SDL_PhysFS_SetError("Failed to get search path");
+        SDL_PhysFS_ReportError("Failed to get search path");
     }
 
     return searchPath;
