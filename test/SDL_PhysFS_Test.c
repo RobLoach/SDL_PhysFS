@@ -1213,6 +1213,68 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_CloseStorage(storage));
     }
 
+    // SDL_PhysFS_MountEx, SDL_PhysFS_GetRealDir, SDL_PhysFS_GetMountPoint and
+    // SDL_PhysFS_GetSearchPath. Both resources and test.zip have a test.txt,
+    // so mounting both at the same point shows which one wins.
+    {
+        // resources is already mounted at res, by SDL_PhysFS_Mount().
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources"), "res/") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources") == 0);
+
+        // Appending leaves the file with the mount that was there first.
+        SDL_assert(SDL_PhysFS_MountEx("resources/test.zip", "res", true));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources") == 0);
+
+        char** searchPath = SDL_PhysFS_GetSearchPath();
+        SDL_assert(searchPath != NULL);
+        int resources = -1;
+        int zip = -1;
+        for (int i = 0; searchPath[i] != NULL; i++) {
+            if (SDL_strcmp(searchPath[i], "resources") == 0) {
+                resources = i;
+            }
+            else if (SDL_strcmp(searchPath[i], "resources/test.zip") == 0) {
+                zip = i;
+            }
+        }
+        SDL_assert(resources >= 0 && zip > resources);
+        SDL_PhysFS_FreeDirectoryFiles(searchPath);
+        SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
+
+        // Prepending puts it ahead, so the file comes from the archive instead.
+        SDL_assert(SDL_PhysFS_MountEx("resources/test.zip", "res", false));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources/test.zip") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "res/") == 0);
+
+        searchPath = SDL_PhysFS_GetSearchPath();
+        SDL_assert(searchPath != NULL);
+        SDL_assert(SDL_strcmp(searchPath[0], "resources/test.zip") == 0);
+        SDL_PhysFS_FreeDirectoryFiles(searchPath);
+
+        // Files only one mount has still come from that mount.
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.bmp"), "resources") == 0);
+
+        // Mounting it again does nothing, rather than moving it.
+        SDL_assert(SDL_PhysFS_MountEx("resources/test.zip", "elsewhere", true));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "res/") == 0);
+        SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("res/test.txt"), "resources") == 0);
+
+        // The root is reported as "/".
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", NULL));
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetMountPoint("resources/test.zip"), "/") == 0);
+        SDL_assert(SDL_strcmp(SDL_PhysFS_GetRealDir("test.txt"), "resources/test.zip") == 0);
+        SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
+
+        // Things that are not there report why.
+        SDL_assert(SDL_PhysFS_GetRealDir("res/notfound.txt") == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "was not found in the search path") != NULL);
+        SDL_assert(SDL_PhysFS_GetMountPoint("notmounted") == NULL);
+        SDL_assert(SDL_strstr(SDL_GetError(), "Failed to find mount point") != NULL);
+        SDL_assert(SDL_PhysFS_GetRealDir(NULL) == NULL);
+        SDL_assert(SDL_PhysFS_GetMountPoint(NULL) == NULL);
+    }
+
     // SDL_PhysFS_IOStatus
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_OK) == SDL_IO_STATUS_READY);
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_PAST_EOF) == SDL_IO_STATUS_EOF);

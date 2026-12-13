@@ -79,6 +79,7 @@ bool SDL_PhysFS_Init(const char* argv);
 bool SDL_PhysFS_InitEx(const char* argv, const char* org, const char* app);
 bool SDL_PhysFS_Quit(void);
 bool SDL_PhysFS_Mount(const char* newDir, const char* mountPoint);
+bool SDL_PhysFS_MountEx(const char* newDir, const char* mountPoint, bool appendToPath);
 bool SDL_PhysFS_MountFromMemory(const unsigned char *fileData, size_t dataSize, const char* newDir, const char* mountPoint, bool freeOnUnmount);
 bool SDL_PhysFS_MountFromIO(SDL_IOStream* src, const char* newDir, const char* mountPoint, bool closeio);
 bool SDL_PhysFS_Unmount(const char* oldDir);
@@ -103,6 +104,9 @@ bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
 char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count); // Free with SDL_free()
 bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest);
 SDL_Storage* SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
+const char* SDL_PhysFS_GetRealDir(const char* filename);
+const char* SDL_PhysFS_GetMountPoint(const char* dir);
+char** SDL_PhysFS_GetSearchPath(void); // Free with SDL_PhysFS_FreeDirectoryFiles()
 SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 int SDL_PhysFS_GetVersion(void);
 
@@ -142,6 +146,16 @@ SDL_CloseStorage(storage);
 ```
 
 Reads go through the search path, and writes go to the write directory, as they do in PhysFS itself. PhysFS cannot rename paths or report free space, so `SDL_RenameStoragePath()` and `SDL_GetStorageSpaceRemaining()` are unsupported.
+
+### Layering mounts
+
+Files are read from the first mount in the search path that has them. `SDL_PhysFS_Mount()` adds to the end of the search path, while `SDL_PhysFS_MountEx()` can add to the front instead, which layers a mod or patch over what is already mounted. `SDL_PhysFS_GetRealDir()` tells which mount a file comes from:
+
+``` c
+SDL_PhysFS_Mount("base.zip", "data");
+SDL_PhysFS_MountEx("mod.zip", "data", false);
+SDL_Log("%s", SDL_PhysFS_GetRealDir("data/player.png")); // "mod.zip", if it has one
+```
 
 ### Mounting from memory
 
