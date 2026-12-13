@@ -108,6 +108,7 @@ const char* SDL_PhysFS_GetRealDir(const char* filename);
 const char* SDL_PhysFS_GetMountPoint(const char* dir);
 char** SDL_PhysFS_GetSearchPath(void); // Free with SDL_PhysFS_FreeDirectoryFiles()
 SDL_IOStatus SDL_PhysFS_IOStatus(int error);
+bool SDL_PhysFS_SetError(const char* fmt, ...); // Appends the PhysFS error, returns false
 int SDL_PhysFS_GetVersion(void);
 
 // Optional Integrations
