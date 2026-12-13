@@ -2,12 +2,9 @@
 
 [PhysicsFS](https://github.com/icculus/physfs) is a portable flexible file I/O abstraction library. `SDL_PhysFS` builds upon [PhysFS's physfsrwops.h](https://github.com/icculus/physfs/blob/main/extras/physfsrwops.h) to ease the integration between SDL and PhysFS to load assets from *.zip* files.
 
-Its API follows SDL3's own naming, so `SDL_PhysFS_LoadFile()` works like `SDL_LoadFile()`, `SDL_PhysFS_IOFromFile()` like `SDL_IOFromFile()`, and so on, with files read through PhysFS instead.
-
 ## Dependencies
 
-- [SDL](https://github.com/libsdl-org/SDL) 3.x
-  - For SDL 2, see the [2.x branch](https://github.com/RobLoach/SDL_PhysFS/tree/2.x)
+- [SDL](https://github.com/libsdl-org/SDL) 3+
 - [PhysFS](https://github.com/icculus/physfs)
 
 ## Example
@@ -37,44 +34,7 @@ int main(int argc, char *argv[]) {
 }
 ```
 
-## Usage with CMake
-
-`SDL_PhysFS` is a header-only `INTERFACE` library. Pull it in with `add_subdirectory()` or [FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html) and link the `SDL_PhysFS` target:
-
-``` cmake
-include(FetchContent)
-FetchContent_Declare(
-    SDL_PhysFS
-    GIT_REPOSITORY https://github.com/RobLoach/SDL_PhysFS.git
-    GIT_TAG master
-)
-FetchContent_MakeAvailable(SDL_PhysFS)
-# Or: add_subdirectory(path/to/SDL_PhysFS)
-
-target_link_libraries(my_game PRIVATE SDL_PhysFS SDL3::SDL3 PhysFS::PhysFS)
-```
-
-The `SDL_PhysFS` target only adds the `include` directory. It does not find or link SDL3 or PhysFS, so your project must provide both itself, for example with `find_package(SDL3)` and PhysFS's `PhysFS::PhysFS` target, and make sure `physfs.h` is on the include path.
-
-When SDL_PhysFS is installed (`cmake --install`), it can be found with `find_package()` instead, which provides the `SDL_PhysFS::SDL_PhysFS` target. That package config does not pull in SDL3 or PhysFS either:
-
-``` cmake
-find_package(SDL_PhysFS REQUIRED)
-target_link_libraries(my_game PRIVATE SDL_PhysFS::SDL_PhysFS SDL3::SDL3 PhysFS::PhysFS)
-```
-
-## Configuration
-
-Define these before including `SDL_physfs.h`:
-
-| Macro | Description |
-| --- | --- |
-| `SDL_PHYSFS_IMPLEMENTATION` | Define in exactly one source file to compile the implementation there. Every other file includes the header on its own to get just the declarations. Including the header again with it defined in the same file is safe. |
-| `SDL_PHYSFS_STATIC` | Declares every function `static`, keeping the whole API private to the single file that defines `SDL_PHYSFS_IMPLEMENTATION`. |
-| `SDL_PHYSFS_DEF` | Overrides the storage specifier used on every declaration. Defaults to `extern`, or `static` with `SDL_PHYSFS_STATIC`. |
-| `SDL_PHYSFS_PHYSFS_H` | The header the implementation includes for PhysFS. Defaults to `"physfs.h"`, for example `#define SDL_PHYSFS_PHYSFS_H <physfs/physfs.h>`. |
-
-### API
+## API
 
 ``` c
 // Initialization
@@ -125,15 +85,58 @@ TTF_Font *SDL_PhysFS_TTF_OpenFont(const char *file, float ptsize); // SDL3_ttf
 SDL_Surface *SDL_PhysFS_STBIMG_Load(const char *file); // SDL_stbimage.h
 ```
 
-To check whether a path exists, call `SDL_PhysFS_GetPathInfo(path, NULL)`, as with `SDL_GetPathInfo()`.
+## Configuration
 
-### Optional Integrations
+Define these before including `SDL_physfs.h`:
 
-The integration macros only expand when used, so include the matching header (`SDL3_image/SDL_image.h`, `SDL3_mixer/SDL_mixer.h`, `SDL3_ttf/SDL_ttf.h`, or `SDL_stbimage.h`) before calling them.
+| Macro | Description |
+| --- | --- |
+| `SDL_PHYSFS_IMPLEMENTATION` | Define in exactly one source file to compile the implementation there. Every other file includes the header on its own to get just the declarations. Including the header again with it defined in the same file is safe. |
+| `SDL_PHYSFS_STATIC` | Declares every function `static`, keeping the whole API private to the single file that defines `SDL_PHYSFS_IMPLEMENTATION`. |
+| `SDL_PHYSFS_DEF` | Overrides the storage specifier used on every declaration. Defaults to `extern`, or `static` with `SDL_PHYSFS_STATIC`. |
+| `SDL_PHYSFS_PHYSFS_H` | The header the implementation includes for PhysFS. Defaults to `"physfs.h"`, for example `#define SDL_PHYSFS_PHYSFS_H <physfs/physfs.h>`. |
+
+## Inegrations
+
+There's a few additional notes about integrating SDL_PhysFS with your application.
+
+### CMake
+
+`SDL_PhysFS` is a header-only `INTERFACE` library. Pull it in with `add_subdirectory()` or [FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html) and link the `SDL_PhysFS` target:
+
+``` cmake
+include(FetchContent)
+FetchContent_Declare(
+    SDL_PhysFS
+    GIT_REPOSITORY https://github.com/RobLoach/SDL_PhysFS.git
+    GIT_TAG master
+)
+FetchContent_MakeAvailable(SDL_PhysFS)
+# Or: add_subdirectory(path/to/SDL_PhysFS)
+
+target_link_libraries(my_game PRIVATE SDL_PhysFS SDL3::SDL3 PhysFS::PhysFS)
+```
+
+The `SDL_PhysFS` target only adds the `include` directory. It does not find or link SDL3 or PhysFS, so your project must provide both itself, for example with `find_package(SDL3)` and PhysFS's `PhysFS::PhysFS` target, and make sure `physfs.h` is on the include path.
+
+When SDL_PhysFS is installed (`cmake --install`), it can be found with `find_package()` instead, which provides the `SDL_PhysFS::SDL_PhysFS` target. That package config does not pull in SDL3 or PhysFS either:
+
+``` cmake
+find_package(SDL_PhysFS REQUIRED)
+target_link_libraries(my_game PRIVATE SDL_PhysFS::SDL_PhysFS SDL3::SDL3 PhysFS::PhysFS)
+```
+
+### Utility Macros
+
+There are a few additional macros for integrating SDL libraries. Enssure you include them prior to including SDL_PhysFS if needed:
+- `SDL_image.h`
+- `SDL_mixer.h`
+- `SDL_ttf.h`
+- `SDL_stbimage.h`
 
 ### Saving files
 
-`SDL_PhysFS_MountPrefPath()` mounts SDL's preferences directory and makes it the write directory, so an app can save files and read them back:
+`SDL_PhysFS_MountPrefPath()` mounts SDL's preferences directory and makes it the write directory, so an app can save files and read them back. Writes are relative to the write directory, while reads go through the search path, which is why the file is read back through the `pref` mount point.
 
 ``` c
 SDL_PhysFS_Init(argv[0]);
@@ -142,11 +145,9 @@ SDL_PhysFS_SaveFile("save.dat", data, size);         // Written to the pref path
 void *save = SDL_PhysFS_LoadFile("pref/save.dat", &size); // ...and read back from it.
 ```
 
-Writes are relative to the write directory, while reads go through the search path, which is why the file is read back through the `pref` mount point.
-
 ### SDL_Storage
 
-`SDL_PhysFS_OpenStorage()` opens PhysFS as an [`SDL_Storage`](https://wiki.libsdl.org/SDL3/CategoryStorage), so code written against SDL's storage API can read from anything mounted in PhysFS, archives included:
+`SDL_PhysFS_OpenStorage()` opens PhysFS as an [`SDL_Storage`](https://wiki.libsdl.org/SDL3/CategoryStorage), so code written against SDL's storage API can read from anything mounted in PhysFS, archives included. Reads go through the search path, and writes go to the write directory, as they do in PhysFS itself. PhysFS cannot rename paths or report free space, so `SDL_RenameStoragePath()` and `SDL_GetStorageSpaceRemaining()` are unsupported.
 
 ``` c
 SDL_PhysFS_Mount("assets.zip", "assets", true);
@@ -156,8 +157,6 @@ char **levels = SDL_GlobStorageDirectory(storage, "assets/levels", "*.dat", 0, N
 SDL_free(levels);
 SDL_CloseStorage(storage);
 ```
-
-Reads go through the search path, and writes go to the write directory, as they do in PhysFS itself. PhysFS cannot rename paths or report free space, so `SDL_RenameStoragePath()` and `SDL_GetStorageSpaceRemaining()` are unsupported.
 
 ### Layering mounts
 
