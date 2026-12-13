@@ -99,9 +99,9 @@ SDL_IOStream *SDL_PhysFS_IOFromHandle(PHYSFS_File *handle); // Only when physfs.
 void *SDL_PhysFS_LoadFile(const char *file, size_t *datasize); // Free with SDL_free()
 bool SDL_PhysFS_SaveFile(const char *file, const void *data, size_t datasize);
 SDL_Surface *SDL_PhysFS_LoadBMP(const char *file);
-SDL_Surface *SDL_PhysFS_LoadJPG(const char *file);     // SDL 3.6.0+
-SDL_Surface *SDL_PhysFS_LoadPNG(const char *file);     // SDL 3.4.0+
-SDL_Surface *SDL_PhysFS_LoadSurface(const char *file); // SDL 3.4.0+
+SDL_Surface *SDL_PhysFS_LoadJPG(const char *file);
+SDL_Surface *SDL_PhysFS_LoadPNG(const char *file);
+SDL_Surface *SDL_PhysFS_LoadSurface(const char *file);
 bool SDL_PhysFS_LoadWAV(const char *path, SDL_AudioSpec *spec, Uint8 **audio_buf, Uint32 *audio_len);
 
 // File system
@@ -116,7 +116,7 @@ bool SDL_PhysFS_ExtractDirectory(const char *path, const char *dest);
 SDL_Storage *SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
 
 // Optional Integrations
-SDL_Surface *SDL_PhysFS_LoadSVG(const char *file);     // SDL 3.6.0+
+SDL_Surface *SDL_PhysFS_LoadSVG(const char *file);
 int SDL_PhysFS_AddGamepadMappingsFromFile(const char *file);
 SDL_Surface *SDL_PhysFS_IMG_Load(const char *file);    // SDL3_image
 MIX_Audio *SDL_PhysFS_MIX_LoadAudio(MIX_Mixer *mixer, const char *file, bool predecode); // SDL3_mixer
