@@ -72,6 +72,7 @@ SDL_PHYSFS_DEF void SDL_PhysFS_FreeDirectoryFiles(char** files);
 SDL_PHYSFS_DEF bool SDL_PhysFS_Exists(const char* file);
 SDL_PHYSFS_DEF bool SDL_PhysFS_GetPathInfo(const char* path, SDL_PathInfo* info);
 SDL_PHYSFS_DEF char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobFlags flags, int* count);
+SDL_PHYSFS_DEF bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest);
 SDL_PHYSFS_DEF SDL_IOStatus SDL_PhysFS_IOStatus(int error);
 
 #ifdef _INCLUDE_PHYSFS_H_
@@ -1573,6 +1574,177 @@ char** SDL_PhysFS_GlobDirectory(const char* path, const char* pattern, SDL_GlobF
 
     char** result = SDL_GlobStorageDirectory(storage, path, pattern, flags, count);
     SDL_CloseStorage(storage);
+    return result;
+}
+
+/**
+ * State shared between SDL_PhysFS_ExtractDirectory() and its callback.
+ *
+ * @internal
+ */
+typedef struct SDL_PhysFS_ExtractData {
+    const char* dest;
+    size_t prefixLength;
+} SDL_PhysFS_ExtractData;
+
+/**
+ * Copies a file from PhysFS to the real file system, a chunk at a time.
+ *
+ * @internal
+ */
+static bool SDL_PhysFS_ExtractFile(const char* source, const char* dest) {
+    SDL_IOStream* in = SDL_PhysFS_IOFromFile(source, NULL);
+    if (in == NULL) {
+        return false;
+    }
+
+    SDL_IOStream* out = SDL_IOFromFile(dest, "wb");
+    if (out == NULL) {
+        SDL_CloseIO(in);
+        return false;
+    }
+
+    bool result = true;
+    char buffer[8192];
+    for (;;) {
+        const size_t bytes = SDL_ReadIO(in, buffer, sizeof(buffer));
+        if (bytes == 0) {
+            // A short read is only the end when the stream says it is.
+            result = SDL_GetIOStatus(in) == SDL_IO_STATUS_EOF;
+            break;
+        }
+
+        if (SDL_WriteIO(out, buffer, bytes) != bytes) {
+            result = false;
+            break;
+        }
+    }
+
+    SDL_CloseIO(in);
+
+    // Closing flushes the data out, so the copy has only succeeded once the
+    // file is closed.
+    if (!SDL_CloseIO(out)) {
+        result = false;
+    }
+
+    return result;
+}
+
+/**
+ * The callback that will be used for each entry in SDL_PhysFS_ExtractDirectory().
+ *
+ * @internal
+ */
+static SDL_EnumerationResult SDLCALL SDL_PhysFS_ExtractCallback(void* userdata, const char* dirname, const char* fname) {
+    SDL_PhysFS_ExtractData* data = (SDL_PhysFS_ExtractData*)userdata;
+
+    char* source = NULL;
+    if (SDL_asprintf(&source, "%s%s", dirname, fname) < 0) {
+        return SDL_ENUM_FAILURE;
+    }
+
+    // PhysFS never hands out ".." or absolute paths, so the destination always
+    // stays inside the directory being extracted to.
+    char* dest = NULL;
+    if (SDL_asprintf(&dest, "%s%s", data->dest, source + data->prefixLength) < 0) {
+        SDL_free(source);
+        return SDL_ENUM_FAILURE;
+    }
+
+    SDL_EnumerationResult result = SDL_ENUM_CONTINUE;
+    SDL_PathInfo info;
+    if (!SDL_PhysFS_GetPathInfo(source, &info)) {
+        result = SDL_ENUM_FAILURE;
+    }
+    else if (info.type == SDL_PATHTYPE_DIRECTORY) {
+        if (!SDL_CreateDirectory(dest) || !SDL_PhysFS_EnumerateDirectory(source, SDL_PhysFS_ExtractCallback, data)) {
+            result = SDL_ENUM_FAILURE;
+        }
+    }
+    else if (info.type == SDL_PATHTYPE_FILE) {
+        if (!SDL_PhysFS_ExtractFile(source, dest)) {
+            result = SDL_ENUM_FAILURE;
+        }
+    }
+
+    SDL_free(dest);
+    SDL_free(source);
+    return result;
+}
+
+/**
+ * Extracts a directory from PhysFS onto the real file system.
+ *
+ * Copies every file and directory under `path`, such as the contents of a
+ * mounted archive, into `dest`, which is created along with any missing
+ * parent directories. Existing files are overwritten. This is useful for
+ * handing the contents of an archive to something that cannot read through
+ * PhysFS, such as a library that only takes real file paths.
+ *
+ * @code
+ * SDL_PhysFS_Mount("game.zip", "game");
+ * SDL_PhysFS_ExtractDirectory("game", "/tmp/game");
+ * @endcode
+ *
+ * Files are streamed rather than loaded into memory whole, so large files are
+ * fine. On failure, whatever was extracted before the failure is left behind,
+ * for the caller to clean up.
+ *
+ * @param path The directory in PhysFS to extract. "" or "/" is the root.
+ * @param dest The directory on the real file system to extract into.
+ *
+ * @return true on success, false otherwise. Use SDL_GetError() for details.
+ *
+ * @see SDL_PhysFS_EnumerateDirectory()
+ */
+bool SDL_PhysFS_ExtractDirectory(const char* path, const char* dest) {
+    if (path == NULL) {
+        return SDL_InvalidParamError("path");
+    }
+    if (dest == NULL || dest[0] == '\0') {
+        return SDL_InvalidParamError("dest");
+    }
+
+    // The root is always a directory, but GetPathInfo() cannot query it.
+    const bool isRoot = path[0] == '\0' || SDL_strcmp(path, "/") == 0;
+    if (!isRoot) {
+        SDL_PathInfo info;
+        if (!SDL_PhysFS_GetPathInfo(path, &info)) {
+            return false;
+        }
+        if (info.type != SDL_PATHTYPE_DIRECTORY) {
+            return SDL_SetError("SDL_PhysFS_ExtractDirectory: '%s' is not a directory", path);
+        }
+    }
+
+    if (!SDL_CreateDirectory(dest)) {
+        return false;
+    }
+
+    // Give the destination a trailing slash, so entries can be appended to it.
+    char* destDir = NULL;
+    const size_t destLength = SDL_strlen(dest);
+    if (dest[destLength - 1] == '/' || dest[destLength - 1] == '\\') {
+        destDir = SDL_strdup(dest);
+    }
+    else if (SDL_asprintf(&destDir, "%s/", dest) < 0) {
+        destDir = NULL;
+    }
+    if (destDir == NULL) {
+        return false;
+    }
+
+    // SDL_PhysFS_EnumerateDirectory() gives the callback a dirname of path
+    // with a trailing slash, or "" for the root, which is skipped to find the
+    // part of each entry's path below path.
+    const size_t pathLength = SDL_strlen(path);
+    SDL_PhysFS_ExtractData data;
+    data.dest = destDir;
+    data.prefixLength = isRoot ? 0 : (path[pathLength - 1] == '/' ? pathLength : pathLength + 1);
+
+    const bool result = SDL_PhysFS_EnumerateDirectory(path, SDL_PhysFS_ExtractCallback, &data);
+    SDL_free(destDir);
     return result;
 }
 

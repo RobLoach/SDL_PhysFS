@@ -1022,6 +1022,115 @@ int main(int argc, char* argv[]) {
         SDL_assert(SDL_PhysFS_RemovePath("appended.txt"));
     }
 
+    // SDL_PhysFS_ExtractDirectory, from a tree built in the write directory
+    // to a directory on the real file system.
+    {
+        SDL_assert(SDL_PhysFS_CreateDirectory("extract/sub/deep"));
+        SDL_assert(SDL_PhysFS_WriteFile("extract/a.txt", "alpha", 5) == 5);
+        SDL_assert(SDL_PhysFS_WriteFile("extract/sub/b.txt", "beta", 4) == 4);
+        SDL_assert(SDL_PhysFS_WriteFile("extract/sub/deep/empty.txt", NULL, 0) == 0);
+        SDL_assert(SDL_PhysFS_CreateDirectory("extract/emptydir"));
+
+        // Bigger than one chunk of the copy, to make sure every chunk lands.
+        const size_t bigSize = 20000;
+        char* big = (char*)SDL_malloc(bigSize);
+        SDL_assert(big != NULL);
+        for (size_t i = 0; i < bigSize; i++) {
+            big[i] = (char)('a' + (i % 26));
+        }
+        SDL_assert(SDL_PhysFS_WriteFile("extract/sub/big.bin", big, bigSize) == bigSize);
+
+        char* dest = NULL;
+        SDL_assert(SDL_asprintf(&dest, "%s/extracted/nested", writeRoot) > 0);
+        SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract", dest));
+
+        char* path = NULL;
+        size_t size = 0;
+        SDL_PathInfo info;
+
+        SDL_assert(SDL_asprintf(&path, "%s/a.txt", dest) > 0);
+        char* data = (char*)SDL_LoadFile(path, &size);
+        SDL_assert(data != NULL && size == 5 && memcmp(data, "alpha", 5) == 0);
+        SDL_free(data);
+        SDL_free(path);
+
+        SDL_assert(SDL_asprintf(&path, "%s/sub/b.txt", dest) > 0);
+        data = (char*)SDL_LoadFile(path, &size);
+        SDL_assert(data != NULL && size == 4 && memcmp(data, "beta", 4) == 0);
+        SDL_free(data);
+        SDL_free(path);
+
+        SDL_assert(SDL_asprintf(&path, "%s/sub/big.bin", dest) > 0);
+        data = (char*)SDL_LoadFile(path, &size);
+        SDL_assert(data != NULL && size == bigSize && memcmp(data, big, bigSize) == 0);
+        SDL_free(data);
+        SDL_free(path);
+
+        SDL_assert(SDL_asprintf(&path, "%s/sub/deep/empty.txt", dest) > 0);
+        SDL_assert(SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE && info.size == 0);
+        SDL_free(path);
+
+        SDL_assert(SDL_asprintf(&path, "%s/emptydir", dest) > 0);
+        SDL_assert(SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_DIRECTORY);
+        SDL_free(path);
+
+        // Extracting again overwrites what is already there, and a trailing
+        // slash on either path makes no difference.
+        SDL_assert(SDL_PhysFS_WriteFile("extract/a.txt", "omega", 5) == 5);
+        SDL_assert(SDL_asprintf(&path, "%s/", dest) > 0);
+        SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract/", path));
+        SDL_free(path);
+        SDL_assert(SDL_asprintf(&path, "%s/a.txt", dest) > 0);
+        data = (char*)SDL_LoadFile(path, &size);
+        SDL_assert(data != NULL && size == 5 && memcmp(data, "omega", 5) == 0);
+        SDL_free(data);
+        SDL_free(path);
+
+        // The contents of an archive extract the same way.
+        char* zipDest = NULL;
+        SDL_assert(SDL_asprintf(&zipDest, "%s/extracted/zip", writeRoot) > 0);
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "extractzip"));
+        SDL_assert(SDL_PhysFS_ExtractDirectory("extractzip", zipDest));
+        SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
+        SDL_assert(SDL_asprintf(&path, "%s/test.txt", zipDest) > 0);
+        data = (char*)SDL_LoadFile(path, &size);
+        SDL_assert(data != NULL && size == 13 && memcmp(data, "Hello, World!", 13) == 0);
+        SDL_free(data);
+        SDL_assert(SDL_RemovePath(path));
+        SDL_free(path);
+        SDL_assert(SDL_RemovePath(zipDest));
+        SDL_free(zipDest);
+
+        // Only directories can be extracted.
+        SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract/a.txt", dest) == false);
+        SDL_assert(SDL_strstr(SDL_GetError(), "is not a directory") != NULL);
+        SDL_assert(SDL_PhysFS_ExtractDirectory("pref/notfound", dest) == false);
+        SDL_assert(SDL_PhysFS_ExtractDirectory(NULL, dest) == false);
+        SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract", NULL) == false);
+        SDL_assert(SDL_PhysFS_ExtractDirectory("pref/extract", "") == false);
+
+        // Clean up both trees.
+        const char* entries[] = {
+            "sub/deep/empty.txt", "sub/deep", "sub/big.bin", "sub/b.txt", "sub",
+            "emptydir", "a.txt"
+        };
+        for (size_t i = 0; i < SDL_arraysize(entries); i++) {
+            SDL_assert(SDL_asprintf(&path, "%s/%s", dest, entries[i]) > 0);
+            SDL_assert(SDL_RemovePath(path));
+            SDL_free(path);
+            SDL_assert(SDL_asprintf(&path, "extract/%s", entries[i]) > 0);
+            SDL_assert(SDL_PhysFS_RemovePath(path));
+            SDL_free(path);
+        }
+        SDL_assert(SDL_RemovePath(dest));
+        SDL_assert(SDL_asprintf(&path, "%s/extracted", writeRoot) > 0);
+        SDL_assert(SDL_RemovePath(path));
+        SDL_free(path);
+        SDL_assert(SDL_PhysFS_RemovePath("extract"));
+        SDL_free(dest);
+        SDL_free(big);
+    }
+
     // SDL_PhysFS_IOStatus
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_OK) == SDL_IO_STATUS_READY);
     SDL_assert(SDL_PhysFS_IOStatus(PHYSFS_ERR_PAST_EOF) == SDL_IO_STATUS_EOF);
