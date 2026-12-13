@@ -81,6 +81,7 @@ Define these before including `SDL_physfs.h`:
 int SDL_PhysFS_GetVersion(void);
 bool SDL_PhysFS_Init(const char *argv0);
 bool SDL_PhysFS_Quit(void);
+int SDL_PhysFS_WasInit(void);
 bool SDL_PhysFS_SetError(const char *fmt, ...); // Appends the PhysFS error, returns false
 
 // Mounting
