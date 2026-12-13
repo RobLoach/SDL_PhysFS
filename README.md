@@ -53,6 +53,8 @@ bool SDL_PhysFS_Unmount(const char *olddir);
 const char *SDL_PhysFS_GetMountPoint(const char *dir);
 const char *SDL_PhysFS_GetRealDirectory(const char *file);
 char **SDL_PhysFS_GetSearchPath(int *count); // Free with SDL_free()
+char **SDL_PhysFS_GetArchiveTypes(int *count); // Free with SDL_free()
+bool SDL_PhysFS_IsArchive(const char *file);
 
 // Reading and writing
 SDL_IOStream *SDL_PhysFS_IOFromFile(const char *file, const char *mode); // NULL, "r", "w" or "a"
