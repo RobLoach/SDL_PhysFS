@@ -267,6 +267,8 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
 /**
  * Close the PhysFS virtual file system.
  *
+ * Calling this when PhysFS is not initialized does nothing, and succeeds.
+ *
  * PhysFS cannot shut down while files are still open for writing and cannot be
  * flushed. This then fails, and PhysFS stays initialized, so it can be called
  * again once those files can be closed.
@@ -276,6 +278,12 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
  * @sa SDL_PhysFS_Init()
  */
 bool SDLCALL SDL_PhysFS_Quit(void) {
+    // PhysFS would report it isn't initialized through its allocator, which is
+    // not set up before the first PHYSFS_init(), so check first.
+    if (!SDL_PhysFS_WasInit()) {
+        return true;
+    }
+
     if (PHYSFS_deinit() == 0) {
         SDL_PhysFS_SetError("Failed to deinitialize PhysFS");
         return false;

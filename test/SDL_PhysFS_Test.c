@@ -268,6 +268,11 @@ int main(int argc, char *argv[]) {
     // SDL_Init
     SDL_assert(SDL_Init(0));
 
+    // SDL_PhysFS_Quit does nothing, and succeeds, before PhysFS was ever
+    // initialized.
+    SDL_assert(SDL_PhysFS_Quit());
+    SDL_assert(SDL_PhysFS_WasInit() == false);
+
     // SDL_PhysFS_Init / SDL_PhysFS_Quit cycle, with a storage that is only
     // ready while PhysFS is initialized.
     {
