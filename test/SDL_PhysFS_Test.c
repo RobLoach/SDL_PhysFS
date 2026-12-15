@@ -287,9 +287,17 @@ int main(int argc, char *argv[]) {
         SDL_assert(SDL_PhysFS_WasInit() == false);
         SDL_assert(SDL_StorageReady(storage) == false);
 
-        // PhysFS initialized directly is seen as well.
+        // Initializing again does nothing, and succeeds.
+        SDL_assert(SDL_PhysFS_Init(argv[0]));
+        SDL_assert(SDL_PhysFS_Init(argv[0]));
+        SDL_assert(SDL_PhysFS_WasInit());
+        SDL_assert(SDL_PhysFS_Quit());
+        SDL_assert(SDL_PhysFS_WasInit() == false);
+
+        // PhysFS initialized directly is seen as well, and used as it is.
         SDL_assert(PHYSFS_init(argv[0]));
         SDL_assert(SDL_PhysFS_WasInit());
+        SDL_assert(SDL_PhysFS_Init(argv[0]));
         SDL_assert(PHYSFS_deinit());
         SDL_assert(SDL_PhysFS_WasInit() == false);
         SDL_assert(SDL_CloseStorage(storage));

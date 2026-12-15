@@ -239,6 +239,9 @@ int SDLCALL SDL_PhysFS_GetVersion(void) {
 /**
  * Initialize the PhysFS virtual file system.
  *
+ * PhysFS is global, so this succeeds without doing anything when it is already
+ * initialized, and the next SDL_PhysFS_Quit() shuts it down for everyone.
+ *
  * @param argv0 The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms.
  *
  * @returns true on success, false otherwise.
@@ -246,6 +249,11 @@ int SDLCALL SDL_PhysFS_GetVersion(void) {
  * @sa SDL_PhysFS_Quit()
  */
 bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
+    // Already running, such as from PHYSFS_init() directly: nothing to do.
+    if (SDL_PhysFS_WasInit()) {
+        return true;
+    }
+
     // Set up the memory functions.
     PHYSFS_Allocator allocator;
     allocator.Init = NULL;
