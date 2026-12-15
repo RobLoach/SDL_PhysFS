@@ -277,6 +277,11 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
  *
  * Calling this when PhysFS is not initialized does nothing, and succeeds.
  *
+ * Close every SDL_IOStream opened through SDL_PhysFS first, including ones
+ * held by objects such as a TTF_Font or a streamed MIX_Audio. Shutting down
+ * closes the PhysFS files behind them, so using or closing such a stream
+ * afterwards reads freed memory.
+ *
  * PhysFS cannot shut down while files are still open for writing and cannot be
  * flushed. This then fails, and PhysFS stays initialized, so it can be called
  * again once those files can be closed.
@@ -2023,6 +2028,13 @@ char ** SDLCALL SDL_PhysFS_GetArchiveTypes(int *count) {
         *count = 0;
     }
 
+    // PhysFS would report this through its allocator, which is not set up
+    // before the first PHYSFS_init(), so check first.
+    if (!SDL_PhysFS_WasInit()) {
+        SDL_SetError("SDL_PhysFS_GetArchiveTypes: PhysFS is not initialized");
+        return NULL;
+    }
+
     const PHYSFS_ArchiveInfo **types = PHYSFS_supportedArchiveTypes();
     if (types == NULL) {
         SDL_PhysFS_SetError("Failed to get archive types");
@@ -2098,6 +2110,11 @@ bool SDLCALL SDL_PhysFS_IsArchive(const char *file) {
     const char *dot = SDL_strrchr(name, '.');
     if (dot == NULL || dot[1] == '\0') {
         return false;
+    }
+
+    // As in SDL_PhysFS_GetArchiveTypes(), check before PhysFS reports it.
+    if (!SDL_PhysFS_WasInit()) {
+        return SDL_SetError("SDL_PhysFS_IsArchive: PhysFS is not initialized");
     }
 
     const PHYSFS_ArchiveInfo **types = PHYSFS_supportedArchiveTypes();

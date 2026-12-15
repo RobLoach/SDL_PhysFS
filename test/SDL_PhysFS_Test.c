@@ -273,6 +273,15 @@ int main(int argc, char *argv[]) {
     SDL_assert(SDL_PhysFS_Quit());
     SDL_assert(SDL_PhysFS_WasInit() == false);
 
+    // Archive types are not known before PhysFS was ever initialized, which
+    // reports an error rather than crashing.
+    SDL_ClearError();
+    SDL_assert(SDL_PhysFS_GetArchiveTypes(NULL) == NULL);
+    SDL_assert(SDL_strstr(SDL_GetError(), "not initialized") != NULL);
+    SDL_ClearError();
+    SDL_assert(SDL_PhysFS_IsArchive("test.zip") == false);
+    SDL_assert(SDL_strstr(SDL_GetError(), "not initialized") != NULL);
+
     // SDL_PhysFS_Init / SDL_PhysFS_Quit cycle, with a storage that is only
     // ready while PhysFS is initialized.
     {
