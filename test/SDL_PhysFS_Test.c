@@ -281,48 +281,11 @@ int main(int argc, char *argv[]) {
         SDL_assert(SDL_CloseStorage(storage));
     }
 
-    // SDL_PhysFS_Init is reference counted, so PhysFS only shuts down with
-    // the last matching SDL_PhysFS_Quit().
-    {
-        SDL_assert(SDL_PhysFS_WasInit() == 0);
-        SDL_assert(SDL_PhysFS_Quit());
-        SDL_assert(SDL_PhysFS_WasInit() == 0);
-
-        // Archive types are only known once PhysFS is initialized.
-        SDL_ClearError();
-        SDL_assert(SDL_PhysFS_GetArchiveTypes(NULL) == NULL);
-        SDL_assert(SDL_GetError()[0] != '\0');
-        SDL_assert(SDL_PhysFS_IsArchive("test.zip") == false);
-
-        SDL_assert(SDL_PhysFS_Init(argv[0]));
-        SDL_assert(SDL_PhysFS_Init(argv[0]));
-        SDL_assert(SDL_PhysFS_WasInit() == 2);
-        SDL_assert(SDL_PhysFS_Mount("resources", "count", true));
-
-        SDL_assert(SDL_PhysFS_Quit());
-        SDL_assert(SDL_PhysFS_WasInit() == 1);
-        SDL_assert(PHYSFS_isInit());
-        SDL_assert(SDL_PhysFS_GetPathInfo("count/test.txt", NULL));
-
-        SDL_assert(SDL_PhysFS_Quit());
-        SDL_assert(SDL_PhysFS_WasInit() == 0);
-        SDL_assert(PHYSFS_isInit() == 0);
-    }
-
-    // A PhysFS the application initialized itself is shared, and left running.
-    {
-        SDL_assert(PHYSFS_init(argv[0]));
-        SDL_assert(SDL_PhysFS_Init(argv[0]));
-        SDL_assert(SDL_PhysFS_WasInit() == 1);
-        SDL_assert(SDL_PhysFS_Mount("resources", "shared", true));
-        SDL_assert(SDL_PhysFS_GetPathInfo("shared/test.txt", NULL));
-
-        SDL_assert(SDL_PhysFS_Quit());
-        SDL_assert(SDL_PhysFS_WasInit() == 0);
-        SDL_assert(PHYSFS_isInit());
-        SDL_assert(PHYSFS_getMountPoint("resources") != NULL);
-        SDL_assert(PHYSFS_deinit());
-    }
+    // Archive types are only known while PhysFS is initialized.
+    SDL_ClearError();
+    SDL_assert(SDL_PhysFS_GetArchiveTypes(NULL) == NULL);
+    SDL_assert(SDL_GetError()[0] != '\0');
+    SDL_assert(SDL_PhysFS_IsArchive("test.zip") == false);
 
     // SDL_PhysFS_Init
     SDL_assert(SDL_PhysFS_Init(argv[0]));

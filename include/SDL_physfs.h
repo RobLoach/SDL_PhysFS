@@ -49,7 +49,6 @@ extern "C" {
 SDL_PHYSFS_DEF int SDLCALL SDL_PhysFS_GetVersion(void);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Init(const char *argv0);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Quit(void);
-SDL_PHYSFS_DEF int SDLCALL SDL_PhysFS_WasInit(void);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_MountPrefPath(const char *org, const char *app, const char *mountpoint);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool append);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_MountFromMem(const void *mem, size_t size, const char *newdir, const char *mountpoint, bool free_on_unmount);
@@ -237,54 +236,15 @@ int SDLCALL SDL_PhysFS_GetVersion(void) {
 }
 
 /**
- * How many times SDL_PhysFS_Init() has been called without a matching
- * SDL_PhysFS_Quit().
- *
- * @internal
- */
-static int SDL_PhysFS_initCount = 0;
-
-/**
- * Whether SDL_PhysFS_Init() initialized PhysFS itself, rather than sharing one
- * that was initialized directly with PHYSFS_init().
- *
- * @internal
- */
-static bool SDL_PhysFS_ownsPhysFS = false;
-
-/**
  * Initialize the PhysFS virtual file system.
  *
- * This can be called more than once, such as by separate libraries that each
- * use PhysFS. Every call has to be matched by a call to SDL_PhysFS_Quit(), and
- * only the last of those shuts PhysFS down. As PhysFS is global, each caller
- * then shares the same mounts and write directory.
- *
- * When PhysFS was already initialized directly with PHYSFS_init(), it is shared
- * as it is, and SDL_PhysFS_Quit() leaves it running.
- *
- * This is not thread safe, so initialize and quit from one thread.
- *
- * @param argv0 The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms. Only used by the first call.
+ * @param argv0 The argv[0] string passed to your program's main, passed on to PHYSFS_init(). May be NULL on most platforms.
  *
  * @returns true on success, false otherwise.
  *
  * @sa SDL_PhysFS_Quit()
- * @sa SDL_PhysFS_WasInit()
  */
 bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
-    if (SDL_PhysFS_initCount > 0) {
-        SDL_PhysFS_initCount++;
-        return true;
-    }
-
-    // Share a PhysFS that the application initialized itself.
-    if (PHYSFS_isInit()) {
-        SDL_PhysFS_ownsPhysFS = false;
-        SDL_PhysFS_initCount = 1;
-        return true;
-    }
-
     // Set up the memory functions.
     PHYSFS_Allocator allocator;
     allocator.Init = NULL;
@@ -300,17 +260,11 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
         return false;
     }
 
-    SDL_PhysFS_ownsPhysFS = true;
-    SDL_PhysFS_initCount = 1;
     return true;
 }
 
 /**
  * Close the PhysFS virtual file system.
- *
- * Only the call matching the first SDL_PhysFS_Init() shuts PhysFS down, and
- * only when SDL_PhysFS_Init() initialized it. Calling this when it is not
- * initialized does nothing.
  *
  * PhysFS cannot shut down while files are still open for writing and cannot be
  * flushed. This then fails, and PhysFS stays initialized, so it can be called
@@ -321,41 +275,15 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
  * @sa SDL_PhysFS_Init()
  */
 bool SDLCALL SDL_PhysFS_Quit(void) {
-    if (SDL_PhysFS_initCount == 0) {
-        return true;
+    if (PHYSFS_deinit() == 0) {
+        SDL_PhysFS_SetError("Failed to deinitialize PhysFS");
+        return false;
     }
 
-    if (SDL_PhysFS_initCount > 1) {
-        SDL_PhysFS_initCount--;
-        return true;
-    }
+    // Remove the SDL allocator.
+    PHYSFS_setAllocator(NULL);
 
-    if (SDL_PhysFS_ownsPhysFS) {
-        if (PHYSFS_deinit() == 0) {
-            SDL_PhysFS_SetError("Failed to deinitialize PhysFS");
-            return false;
-        }
-
-        // Remove the SDL allocator.
-        PHYSFS_setAllocator(NULL);
-    }
-
-    SDL_PhysFS_ownsPhysFS = false;
-    SDL_PhysFS_initCount = 0;
     return true;
-}
-
-/**
- * Check how many times SDL_PhysFS has been initialized.
- *
- * @returns The number of calls to SDL_PhysFS_Init() that have not yet been
- *          matched by SDL_PhysFS_Quit(), or 0 when it is not initialized.
- *
- * @sa SDL_PhysFS_Init()
- * @sa SDL_PhysFS_Quit()
- */
-int SDLCALL SDL_PhysFS_WasInit(void) {
-    return SDL_PhysFS_initCount;
 }
 
 /**
