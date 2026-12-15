@@ -16,6 +16,10 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    if (!SDL_PhysFS_WasInit()) {
+        return 1;
+    }
+
     if (SDL_PhysFS_GetPathInfo("nothing-is-mounted-here.txt", NULL)) {
         return 1;
     }

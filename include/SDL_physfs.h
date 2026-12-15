@@ -49,6 +49,7 @@ extern "C" {
 SDL_PHYSFS_DEF int SDLCALL SDL_PhysFS_GetVersion(void);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Init(const char *argv0);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Quit(void);
+SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_WasInit(void);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_MountPrefPath(const char *org, const char *app, const char *mountpoint);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool append);
 SDL_PHYSFS_DEF bool SDLCALL SDL_PhysFS_MountFromMem(const void *mem, size_t size, const char *newdir, const char *mountpoint, bool free_on_unmount);
@@ -284,6 +285,21 @@ bool SDLCALL SDL_PhysFS_Quit(void) {
     PHYSFS_setAllocator(NULL);
 
     return true;
+}
+
+/**
+ * Check whether PhysFS is initialized.
+ *
+ * PhysFS is global, so this is also true when it was initialized directly
+ * with PHYSFS_init() rather than SDL_PhysFS_Init().
+ *
+ * @returns true if PhysFS is initialized, false otherwise.
+ *
+ * @sa SDL_PhysFS_Init()
+ * @sa SDL_PhysFS_Quit()
+ */
+bool SDLCALL SDL_PhysFS_WasInit(void) {
+    return PHYSFS_isInit() != 0;
 }
 
 /**

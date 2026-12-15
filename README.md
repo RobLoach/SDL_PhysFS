@@ -41,6 +41,7 @@ int main(int argc, char *argv[]) {
 int SDL_PhysFS_GetVersion(void);
 bool SDL_PhysFS_Init(const char *argv0);
 bool SDL_PhysFS_Quit(void);
+bool SDL_PhysFS_WasInit(void);
 bool SDL_PhysFS_SetError(const char *fmt, ...); // Appends the PhysFS error, returns false
 
 // Mounting

@@ -273,11 +273,20 @@ int main(int argc, char *argv[]) {
     {
         SDL_Storage *storage = SDL_PhysFS_OpenStorage();
         SDL_assert(storage != NULL);
+        SDL_assert(SDL_PhysFS_WasInit() == false);
         SDL_assert(SDL_StorageReady(storage) == false);
         SDL_assert(SDL_PhysFS_Init(argv[0]));
+        SDL_assert(SDL_PhysFS_WasInit());
         SDL_assert(SDL_StorageReady(storage));
         SDL_assert(SDL_PhysFS_Quit());
+        SDL_assert(SDL_PhysFS_WasInit() == false);
         SDL_assert(SDL_StorageReady(storage) == false);
+
+        // PhysFS initialized directly is seen as well.
+        SDL_assert(PHYSFS_init(argv[0]));
+        SDL_assert(SDL_PhysFS_WasInit());
+        SDL_assert(PHYSFS_deinit());
+        SDL_assert(SDL_PhysFS_WasInit() == false);
         SDL_assert(SDL_CloseStorage(storage));
     }
 
