@@ -1438,6 +1438,41 @@ int main(int argc, char *argv[]) {
     // SDL_PhysFS_Quit
     SDL_assert(SDL_PhysFS_Quit() == true);
 
+    // Streams still open at SDL_PhysFS_Quit() have their files closed: they
+    // fail from then on, rather than reading freed memory, and still close.
+    {
+        SDL_assert(SDL_PhysFS_Init(argv[0]));
+        SDL_assert(SDL_PhysFS_Mount("resources", "res", true));
+        SDL_assert(SDL_PhysFS_SetWriteDirectory(writeRoot));
+
+        SDL_IOStream *reader = SDL_PhysFS_IOFromFile("res/test.txt", NULL);
+        SDL_IOStream *writer = SDL_PhysFS_IOFromFile("quit.txt", "w");
+        SDL_assert(reader != NULL && writer != NULL);
+        SDL_assert(SDL_WriteIO(writer, "saved", 5) == 5);
+
+        SDL_assert(SDL_PhysFS_Quit());
+        SDL_assert(SDL_PhysFS_WasInit() == false);
+
+        char buffer[8];
+        SDL_ClearError();
+        SDL_assert(SDL_ReadIO(reader, buffer, sizeof(buffer)) == 0);
+        SDL_assert(SDL_GetIOStatus(reader) == SDL_IO_STATUS_ERROR);
+        SDL_assert(SDL_strstr(SDL_GetError(), "PhysFS shut down") != NULL);
+        SDL_assert(SDL_WriteIO(writer, "more", 4) == 0);
+        SDL_assert(SDL_CloseIO(reader));
+        SDL_assert(SDL_CloseIO(writer));
+
+        // Closing the write stream's file flushed what was written.
+        char *path = NULL;
+        SDL_assert(SDL_asprintf(&path, "%s/quit.txt", writeRoot) > 0);
+        size_t size = 0;
+        char *data = (char *)SDL_LoadFile(path, &size);
+        SDL_assert(data != NULL && size == 5 && SDL_memcmp(data, "saved", 5) == 0);
+        SDL_free(data);
+        SDL_assert(SDL_RemovePath(path));
+        SDL_free(path);
+    }
+
     // Failures to write, flush and close files are reported, using a write
     // directory whose files fail on demand.
     {

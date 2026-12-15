@@ -228,6 +228,45 @@ static void SDL_PhysFS_AllocatorFree(void *mem) {
 }
 
 /**
+ * An open SDL_PhysFS stream: the userdata of every SDL_IOStream from
+ * SDL_PhysFS_IOFromHandle(), kept in a list so SDL_PhysFS_Quit() can close the
+ * PhysFS files behind them.
+ *
+ * @internal
+ */
+typedef struct SDL_PhysFS_Stream {
+    PHYSFS_File *file; /**< NULL once SDL_PhysFS_Quit() closed it. */
+    struct SDL_PhysFS_Stream *prev;
+    struct SDL_PhysFS_Stream *next;
+} SDL_PhysFS_Stream;
+
+/**
+ * The open SDL_PhysFS streams whose files are still open.
+ *
+ * @internal
+ */
+static SDL_PhysFS_Stream *SDL_PhysFS_streams = NULL;
+
+/**
+ * Takes a stream out of the list of open ones.
+ *
+ * @internal
+ */
+static void SDL_PhysFS_UnlinkStream(SDL_PhysFS_Stream *stream) {
+    if (stream->prev != NULL) {
+        stream->prev->next = stream->next;
+    }
+    else if (SDL_PhysFS_streams == stream) {
+        SDL_PhysFS_streams = stream->next;
+    }
+    if (stream->next != NULL) {
+        stream->next->prev = stream->prev;
+    }
+    stream->prev = NULL;
+    stream->next = NULL;
+}
+
+/**
  * Get the version of SDL_PhysFS that is linked against your program.
  *
  * @returns Returns the version of the linked library.
@@ -277,10 +316,10 @@ bool SDLCALL SDL_PhysFS_Init(const char *argv0) {
  *
  * Calling this when PhysFS is not initialized does nothing, and succeeds.
  *
- * Close every SDL_IOStream opened through SDL_PhysFS first, including ones
- * held by objects such as a TTF_Font or a streamed MIX_Audio. Shutting down
- * closes the PhysFS files behind them, so using or closing such a stream
- * afterwards reads freed memory.
+ * SDL_IOStreams opened through SDL_PhysFS that are still open, such as ones
+ * held by a TTF_Font or a streamed MIX_Audio, have their PhysFS files closed.
+ * They fail to read or write from then on, and still have to be closed with
+ * SDL_CloseIO().
  *
  * PhysFS cannot shut down while files are still open for writing and cannot be
  * flushed. This then fails, and PhysFS stays initialized, so it can be called
@@ -295,6 +334,18 @@ bool SDLCALL SDL_PhysFS_Quit(void) {
     // not set up before the first PHYSFS_init(), so check first.
     if (!SDL_PhysFS_WasInit()) {
         return true;
+    }
+
+    // Close the files behind the streams that are still open, so the streams
+    // don't point at what PHYSFS_deinit() frees. A file that fails its final
+    // flush stays open, its stream with it, and so does PhysFS.
+    for (SDL_PhysFS_Stream *stream = SDL_PhysFS_streams; stream != NULL;) {
+        SDL_PhysFS_Stream *next = stream->next;
+        if (PHYSFS_close(stream->file)) {
+            stream->file = NULL;
+            SDL_PhysFS_UnlinkStream(stream);
+        }
+        stream = next;
     }
 
     if (PHYSFS_deinit() == 0) {
@@ -644,15 +695,27 @@ static void SDL_PhysFS_IOError(const char *description, SDL_IOStatus *status) {
 }
 
 /**
- * Reports a SDL_IOStream callback being given a NULL PHYSFS_File.
+ * The PhysFS file behind a SDL_IOStream callback's userdata, or NULL with an
+ * error set and `status` set to SDL_IO_STATUS_ERROR.
  *
  * @internal
  */
-static void SDL_PhysFS_IOInvalidHandle(SDL_IOStatus *status) {
-    SDL_InvalidParamError("userdata");
-    if (status != NULL) {
-        *status = SDL_IO_STATUS_ERROR;
+static PHYSFS_File *SDL_PhysFS_StreamFile(void *userdata, SDL_IOStatus *status) {
+    SDL_PhysFS_Stream *stream = (SDL_PhysFS_Stream *)userdata;
+    if (stream == NULL || stream->file == NULL) {
+        if (stream == NULL) {
+            SDL_InvalidParamError("userdata");
+        }
+        else {
+            SDL_SetError("SDL_PhysFS: The file was closed when PhysFS shut down");
+        }
+        if (status != NULL) {
+            *status = SDL_IO_STATUS_ERROR;
+        }
+        return NULL;
     }
+
+    return stream->file;
 }
 
 /**
@@ -661,11 +724,10 @@ static void SDL_PhysFS_IOInvalidHandle(SDL_IOStatus *status) {
  * @internal
  */
 static Sint64 SDLCALL SDL_PhysFS_GetIOSize(void *userdata) {
-    PHYSFS_File *handle = (PHYSFS_File *)userdata;
+    PHYSFS_File *handle = SDL_PhysFS_StreamFile(userdata, NULL);
     PHYSFS_sint64 len;
 
     if (handle == NULL) {
-        SDL_PhysFS_IOInvalidHandle(NULL);
         return -1;
     }
 
@@ -684,11 +746,10 @@ static Sint64 SDLCALL SDL_PhysFS_GetIOSize(void *userdata) {
  * @internal
  */
 static Sint64 SDLCALL SDL_PhysFS_SeekIO(void *userdata, Sint64 offset, SDL_IOWhence whence) {
-    PHYSFS_File *handle = (PHYSFS_File *)userdata;
+    PHYSFS_File *handle = SDL_PhysFS_StreamFile(userdata, NULL);
     PHYSFS_sint64 pos = 0;
 
     if (handle == NULL) {
-        SDL_PhysFS_IOInvalidHandle(NULL);
         return -1;
     }
 
@@ -753,11 +814,10 @@ static Sint64 SDLCALL SDL_PhysFS_SeekIO(void *userdata, Sint64 offset, SDL_IOWhe
  * @internal
  */
 static size_t SDLCALL SDL_PhysFS_ReadIO(void *userdata, void *ptr, size_t size, SDL_IOStatus *status) {
-    PHYSFS_File *handle = (PHYSFS_File *)userdata;
+    PHYSFS_File *handle = SDL_PhysFS_StreamFile(userdata, status);
     PHYSFS_sint64 rc;
 
     if (handle == NULL) {
-        SDL_PhysFS_IOInvalidHandle(status);
         return 0;
     }
 
@@ -787,11 +847,10 @@ static size_t SDLCALL SDL_PhysFS_ReadIO(void *userdata, void *ptr, size_t size, 
  * @internal
  */
 static size_t SDLCALL SDL_PhysFS_WriteIO(void *userdata, const void *ptr, size_t size, SDL_IOStatus *status) {
-    PHYSFS_File *handle = (PHYSFS_File *)userdata;
+    PHYSFS_File *handle = SDL_PhysFS_StreamFile(userdata, status);
     PHYSFS_sint64 wc;
 
     if (handle == NULL) {
-        SDL_PhysFS_IOInvalidHandle(status);
         return 0;
     }
 
@@ -813,9 +872,8 @@ static size_t SDLCALL SDL_PhysFS_WriteIO(void *userdata, const void *ptr, size_t
  * @internal
  */
 static bool SDLCALL SDL_PhysFS_FlushIO(void *userdata, SDL_IOStatus *status) {
-    PHYSFS_File *handle = (PHYSFS_File *)userdata;
+    PHYSFS_File *handle = SDL_PhysFS_StreamFile(userdata, status);
     if (handle == NULL) {
-        SDL_PhysFS_IOInvalidHandle(status);
         return false;
     }
 
@@ -837,14 +895,23 @@ static bool SDLCALL SDL_PhysFS_FlushIO(void *userdata, SDL_IOStatus *status) {
  * stays with PhysFS until SDL_PhysFS_Quit() closes it, which only succeeds once
  * the handle can be flushed.
  *
+ * A stream whose file SDL_PhysFS_Quit() already closed just closes.
+ *
  * @internal
  */
 static bool SDLCALL SDL_PhysFS_CloseIO(void *userdata) {
-    PHYSFS_File *handle = (PHYSFS_File *)userdata;
+    SDL_PhysFS_Stream *stream = (SDL_PhysFS_Stream *)userdata;
+    if (stream == NULL) {
+        return SDL_InvalidParamError("userdata");
+    }
 
+    // SDL_CloseIO() frees the stream whatever this returns, so the record goes
+    // too.
+    PHYSFS_File *handle = stream->file;
+    SDL_PhysFS_UnlinkStream(stream);
+    SDL_free(stream);
     if (handle == NULL) {
-        SDL_PhysFS_IOInvalidHandle(NULL);
-        return false;
+        return true;
     }
 
     // PHYSFS_close() flushes too, but flushing first reports a failed write of
@@ -869,6 +936,10 @@ static bool SDLCALL SDL_PhysFS_CloseIO(void *userdata) {
  * SDL_CloseIO(). If closing the handle fails, SDL_CloseIO() returns false, and
  * the handle stays open in PhysFS until SDL_PhysFS_Quit().
  *
+ * A stream still open at SDL_PhysFS_Quit() has its handle closed there. The
+ * stream itself stays valid: it fails to read or write from then on, and still
+ * has to be closed with SDL_CloseIO().
+ *
  * @param handle The PhysFS file handle to wrap.
  *
  * @returns The SDL_IOStream*, or NULL on failure. Use SDL_GetError() for details. On failure, the caller keeps ownership of the handle, and must close it with PHYSFS_close().
@@ -879,6 +950,14 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
         return NULL;
     }
 
+    SDL_PhysFS_Stream *stream = (SDL_PhysFS_Stream *)SDL_malloc(sizeof(SDL_PhysFS_Stream));
+    if (stream == NULL) {
+        return NULL;
+    }
+    stream->file = handle;
+    stream->prev = NULL;
+    stream->next = NULL;
+
     SDL_IOStreamInterface iface;
     SDL_INIT_INTERFACE(&iface);
     iface.size = SDL_PhysFS_GetIOSize;
@@ -887,7 +966,19 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
     iface.write = SDL_PhysFS_WriteIO;
     iface.flush = SDL_PhysFS_FlushIO;
     iface.close = SDL_PhysFS_CloseIO;
-    return SDL_OpenIO(&iface, (void *)handle);
+    SDL_IOStream *io = SDL_OpenIO(&iface, stream);
+    if (io == NULL) {
+        SDL_free(stream);
+        return NULL;
+    }
+
+    // Listed, so SDL_PhysFS_Quit() can close the file behind it.
+    stream->next = SDL_PhysFS_streams;
+    if (SDL_PhysFS_streams != NULL) {
+        SDL_PhysFS_streams->prev = stream;
+    }
+    SDL_PhysFS_streams = stream;
+    return io;
 }
 
 /**
