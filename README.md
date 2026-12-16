@@ -79,7 +79,6 @@ bool SDL_PhysFS_ExtractDirectory(const char *path, const char *dest);
 SDL_Storage *SDL_PhysFS_OpenStorage(void); // Close with SDL_CloseStorage()
 
 // Optional Integrations
-SDL_Surface *SDL_PhysFS_LoadSVG(const char *file);
 int SDL_PhysFS_AddGamepadMappingsFromFile(const char *file);
 SDL_Surface *SDL_PhysFS_IMG_Load(const char *file);    // SDL3_image
 MIX_Audio *SDL_PhysFS_MIX_LoadAudio(MIX_Mixer *mixer, const char *file, bool predecode); // SDL3_mixer
