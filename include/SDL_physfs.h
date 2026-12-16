@@ -1,5 +1,5 @@
 /**
- * SDL_physfs.h v4.0.0 - PhysFS virtual file system support for SDL.
+ * SDL_physfs.h v3.3.0 - PhysFS virtual file system support for SDL.
  *
  * https://github.com/RobLoach/SDL_PhysFS
  *
@@ -36,8 +36,8 @@
 #endif
 #endif
 
-#define SDL_PHYSFS_MAJOR_VERSION 4
-#define SDL_PHYSFS_MINOR_VERSION 0
+#define SDL_PHYSFS_MAJOR_VERSION 3
+#define SDL_PHYSFS_MINOR_VERSION 3
 #define SDL_PHYSFS_MICRO_VERSION 0
 #define SDL_PHYSFS_VERSION SDL_VERSIONNUM(SDL_PHYSFS_MAJOR_VERSION, SDL_PHYSFS_MINOR_VERSION, SDL_PHYSFS_MICRO_VERSION)
 #define SDL_PHYSFS_VERSION_ATLEAST(X, Y, Z) (SDL_PHYSFS_VERSION >= SDL_VERSIONNUM(X, Y, Z))
