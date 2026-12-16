@@ -138,23 +138,6 @@ SDL_PHYSFS_DEF SDL_IOStream * SDLCALL SDL_PhysFS_IOFromHandle(PHYSFS_File *handl
 #define SDL_PhysFS_TTF_OpenFont(file, ptsize) (TTF_OpenFontIO(SDL_PhysFS_IOFromFile(file, NULL), true, ptsize))
 #endif  // SDL_PhysFS_TTF_OpenFont
 
-#ifndef SDL_PhysFS_LoadSVG
-/**
- * Load an SVG file from PhysFS into an SDL_Surface.
- *
- * Requires SDL 3.6.0 or newer.
- *
- * @param file The file to load from PhysFS.
- *
- * @returns The SDL_Surface*, or NULL on failure. Use SDL_GetError() to get more information.
- */
-#if SDL_VERSION_ATLEAST(3, 6, 0)
-#define SDL_PhysFS_LoadSVG(file) (SDL_LoadSVG_IO(SDL_PhysFS_IOFromFile(file, NULL), true))
-#else
-#define SDL_PhysFS_LoadSVG(file) ((void)(file), SDL_SetError("SDL_PhysFS_LoadSVG requires SDL 3.6.0 or newer"), (SDL_Surface *)NULL)
-#endif
-#endif  // SDL_PhysFS_LoadSVG
-
 #ifndef SDL_PhysFS_AddGamepadMappingsFromFile
 /**
  * Load a set of gamepad mappings from a file in PhysFS.
@@ -457,8 +440,8 @@ bool SDLCALL SDL_PhysFS_Mount(const char *newdir, const char *mountpoint, bool a
  * @param app The name of your application, passed to SDL_GetPrefPath().
  * @param mountpoint Where to mount it in the tree. NULL or "" is equivalent to "/".
  *
- * @returns true on success, false otherwise. On failure, nothing is mounted, and
- *         the write directory is left as it was.
+ * @returns true on success, false otherwise. On failure, nothing new is
+ *         mounted, and the write directory is left as it was.
  *
  * @sa SDL_PhysFS_Init()
  * @sa SDL_PhysFS_SetWriteDirectory()
@@ -602,7 +585,7 @@ bool SDLCALL SDL_PhysFS_Mount_IO(SDL_IOStream *src, const char *newdir, const ch
 /**
  * Unmounts the given directory or archive.
  *
- * @param olddir The directory that was supplied to MountPhysFS's newdir.
+ * @param olddir The directory that was supplied to SDL_PhysFS_Mount() as newdir.
  *
  * @returns true on success, false otherwise.
  *
@@ -1279,37 +1262,6 @@ bool SDLCALL SDL_PhysFS_RemovePath(const char *path) {
 }
 
 /**
- * State shared between SDL_PhysFS_EnumerateDirectory() and its PhysFS callback.
- *
- * @internal
- */
-typedef struct SDL_PhysFS_EnumerateData {
-    SDL_EnumerateDirectoryCallback callback;
-    void *userdata;
-    const char *dirname;
-    bool failed;
-} SDL_PhysFS_EnumerateData;
-
-/**
- * The callback that will be used for SDL_PhysFS directory enumeration.
- *
- * @internal
- */
-static PHYSFS_EnumerateCallbackResult SDL_PhysFS_EnumerateCallback(void *data, const char *origdir, const char *fname) {
-    (void)origdir;
-    SDL_PhysFS_EnumerateData *enumData = (SDL_PhysFS_EnumerateData *)data;
-    switch (enumData->callback(enumData->userdata, enumData->dirname, fname)) {
-        case SDL_ENUM_SUCCESS:
-            return PHYSFS_ENUM_STOP;
-        case SDL_ENUM_FAILURE:
-            enumData->failed = true;
-            return PHYSFS_ENUM_ERROR;
-        default:
-            return PHYSFS_ENUM_OK;
-    }
-}
-
-/**
  * Enumerate a directory in PhysFS through a callback function.
  *
  * The callback is called once for each entry in the directory, until all
@@ -1338,6 +1290,15 @@ bool SDLCALL SDL_PhysFS_EnumerateDirectory(const char *path, SDL_EnumerateDirect
         return SDL_InvalidParamError("callback");
     }
 
+    // Fail for anything that isn't a directory, as SDL_EnumerateDirectory() does.
+    SDL_PathInfo info;
+    if (!SDL_PhysFS_GetPathInfo(path, &info)) {
+        return false;
+    }
+    if (info.type != SDL_PATHTYPE_DIRECTORY) {
+        return SDL_SetError("SDL_PhysFS_EnumerateDirectory: '%s' is not a directory", path);
+    }
+
     // Give the callback a dirname with a trailing slash, as SDL does.
     char *dirname = NULL;
     const size_t length = SDL_strlen(path);
@@ -1352,23 +1313,25 @@ bool SDLCALL SDL_PhysFS_EnumerateDirectory(const char *path, SDL_EnumerateDirect
         return false;
     }
 
-    SDL_PhysFS_EnumerateData data;
-    data.callback = callback;
-    data.userdata = userdata;
-    data.dirname = dirname;
-    data.failed = false;
-
-    bool result = true;
-    if (PHYSFS_enumerate(path, SDL_PhysFS_EnumerateCallback, &data) == 0) {
-        if (data.failed) {
-            // Keep the callback's own error, and clear PHYSFS_ERR_APP_CALLBACK.
-            PHYSFS_getLastErrorCode();
-        } else {
-            SDL_PhysFS_SetError("Failed to enumerate directory");
-        }
-        result = false;
+    // Unlike PHYSFS_enumerate(), this lists a name only once when several
+    // mounts have it.
+    char **files = PHYSFS_enumerateFiles(path);
+    if (files == NULL) {
+        SDL_free(dirname);
+        SDL_PhysFS_SetError("Failed to enumerate directory");
+        return false;
     }
 
+    bool result = true;
+    for (char **file = files; *file != NULL; file++) {
+        const SDL_EnumerationResult next = callback(userdata, dirname, *file);
+        if (next != SDL_ENUM_CONTINUE) {
+            result = next == SDL_ENUM_SUCCESS;
+            break;
+        }
+    }
+
+    PHYSFS_freeList(files);
     SDL_free(dirname);
     return result;
 }
@@ -1623,7 +1586,7 @@ static SDL_EnumerationResult SDLCALL SDL_PhysFS_ExtractCallback(void *userdata, 
  * PhysFS, such as a library that only takes real file paths.
  *
  * ```c
- * SDL_PhysFS_Mount("game.zip", "game");
+ * SDL_PhysFS_Mount("game.zip", "game", true);
  * SDL_PhysFS_ExtractDirectory("game", "/tmp/game");
  * ```
  *
@@ -1646,16 +1609,12 @@ bool SDLCALL SDL_PhysFS_ExtractDirectory(const char *path, const char *dest) {
         return SDL_InvalidParamError("dest");
     }
 
-    // The root is always a directory, but GetPathInfo() cannot query it.
-    const bool isRoot = path[0] == '\0' || SDL_strcmp(path, "/") == 0;
-    if (!isRoot) {
-        SDL_PathInfo info;
-        if (!SDL_PhysFS_GetPathInfo(path, &info)) {
-            return false;
-        }
-        if (info.type != SDL_PATHTYPE_DIRECTORY) {
-            return SDL_SetError("SDL_PhysFS_ExtractDirectory: '%s' is not a directory", path);
-        }
+    SDL_PathInfo info;
+    if (!SDL_PhysFS_GetPathInfo(path, &info)) {
+        return false;
+    }
+    if (info.type != SDL_PATHTYPE_DIRECTORY) {
+        return SDL_SetError("SDL_PhysFS_ExtractDirectory: '%s' is not a directory", path);
     }
 
     if (!SDL_CreateDirectory(dest)) {
@@ -1679,6 +1638,7 @@ bool SDLCALL SDL_PhysFS_ExtractDirectory(const char *path, const char *dest) {
     // with a trailing slash, or "" for the root, which is skipped to find the
     // part of each entry's path below path.
     const size_t pathLength = SDL_strlen(path);
+    const bool isRoot = pathLength == 0 || SDL_strcmp(path, "/") == 0;
     SDL_PhysFS_ExtractData data;
     data.dest = destDir;
     data.prefixLength = isRoot ? 0 : (path[pathLength - 1] == '/' ? pathLength : pathLength + 1);
@@ -1823,7 +1783,7 @@ static bool SDLCALL SDL_PhysFS_StorageCopy(void *userdata, const char *oldpath, 
  * mounted in PhysFS, including archives.
  *
  * ```c
- * SDL_PhysFS_Mount("assets.zip", "assets");
+ * SDL_PhysFS_Mount("assets.zip", "assets", true);
  * SDL_Storage *storage = SDL_PhysFS_OpenStorage();
  * Uint64 size;
  * if (SDL_GetStorageFileSize(storage, "assets/level1.dat", &size)) {

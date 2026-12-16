@@ -892,6 +892,28 @@ int main(int argc, char *argv[]) {
         // NULL arguments are rejected.
         SDL_assert(SDL_PhysFS_EnumerateDirectory(NULL, enumerateCounter, &count) == false);
         SDL_assert(SDL_PhysFS_EnumerateDirectory("res", NULL, &count) == false);
+
+        // Missing paths and files fail, as with SDL_EnumerateDirectory().
+        count = 0;
+        SDL_assert(SDL_PhysFS_EnumerateDirectory("res/notfound", enumerateCounter, &count) == false);
+        SDL_assert(SDL_PhysFS_EnumerateDirectory("res/test.txt", enumerateCounter, &count) == false);
+        SDL_assert(SDL_strstr(SDL_GetError(), "not a directory") != NULL);
+        SDL_assert(count == 0);
+
+        // A name several mounts share is listed once.
+        SDL_assert(SDL_PhysFS_Unmount("resources"));
+        SDL_assert(SDL_PhysFS_Mount("resources", "layered", true));
+        SDL_assert(SDL_PhysFS_Mount("resources/test.zip", "layered", true));
+        int layered = 0;
+        SDL_assert(SDL_PhysFS_EnumerateDirectory("layered", enumerateCounter, &layered));
+        SDL_assert(layered == resourceCount);
+        int globbed = 0;
+        char **files = SDL_PhysFS_GlobDirectory("layered", "test.txt", 0, &globbed);
+        SDL_assert(files != NULL && globbed == 1);
+        SDL_free(files);
+        SDL_assert(SDL_PhysFS_Unmount("resources/test.zip"));
+        SDL_assert(SDL_PhysFS_Unmount("resources"));
+        SDL_assert(SDL_PhysFS_Mount("resources", "res", true));
     }
 
     // SDL_PhysFS_GlobDirectory, over a tree built in the write directory.
